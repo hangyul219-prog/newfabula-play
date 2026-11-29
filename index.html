@@ -2945,7 +2945,7 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function toast(m,err){const b=$('#toasts');if(!b)return;const t=document.createElement('div');t.className='toast'+(err?' err':'');t.textContent=m;b.append(t);setTimeout(()=>t.remove(),2600)}
+function toast(m,err,ms){const b=$('#toasts');if(!b)return;const t=document.createElement('div');t.className='toast'+(err?' err':'');t.textContent=m;b.append(t);setTimeout(()=>t.remove(),ms||2600)}
 const LS={get(k,d){try{const v=localStorage.getItem(k);if(v==null)return d;const x=JSON.parse(v);if(x==null)return d;if(d&&typeof d==='object'&&(typeof x!=='object'||Array.isArray(x)!==Array.isArray(d)))return d;return x}catch{return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast('브라우저 저장 공간이 부족해요. 이미지를 줄여 주세요.',1);return false}}};
 /* ---------- shared-state sync point ----------
@@ -4660,9 +4660,9 @@ function routeStep(st){st=clamp(Math.round(finite(st)),0,99);const r=P.map.route
   const hit=res.find(x=>x.n>=6)||res.find(x=>x.dis);
   // one effect at a time: the departure banner comes before the day's event, the event before the arrival banner
   const start=prev===0&&st>0&&!r.rolledStart,end=st===d&&st>prev&&!r.arrived;if(start){r.rolledStart=1;FXB.emit({type:'banner',ev:'journey-start'})}
-  const cut=hit?()=>fxCurrent()&&FXB.emit({type:'cutin',title:hit.n>=6?'위험!':'발견!',line:res.filter(x=>x.n>=6||x.dis).map(x=>`${x.day}일째 d${die}→${x.n} ${x.n>=6?'위험':'발견'}`).join(' · '),side:hit.n>=6?'foe':'ally',dur:3}):null;
-  if(cut)start?setTimeout(cut,3100):cut();else if(res.length)toast(`여행 ${st}일째까지 무사히 이동했어요`);
-  if(end){r.arrived=true;toast('목적지에 도착!');setTimeout(()=>fxCurrent()&&FXB.emit({type:'banner',ev:'journey-end'}),(start?3100:0)+(cut?3500:0))}routeProg(st/d,true)}
+  const cut=hit?()=>fxCurrent()&&FXB.emit({type:'cutin',title:hit.n>=6?'위험!':'발견!',line:res.filter(x=>x.n>=6||x.dis).map(x=>`${x.day}일째 d${die}→${x.n} ${x.n>=6?'위험':'발견'}`).join(' · '),side:hit.n>=6?'foe':'ally',dur:6}):null;
+  if(cut)start?setTimeout(cut,3100):cut();else if(res.length)toast(`여행 ${st}일째까지 무사히 이동했어요`,0,6000);
+  if(end){r.arrived=true;toast('목적지에 도착!',0,6000);setTimeout(()=>fxCurrent()&&FXB.emit({type:'banner',ev:'journey-end'}),(start?3100:0)+(cut?6500:0))}routeProg(st/d,true)}
 /* travel routes (Limbus Company drive map): GM draws a line, the progress bar fills it and carries the party marker along */
 function curve(p){if(p.length<3)return 'M'+p.join(' L');let d='M'+p[0];
   for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c;d+=` C${b[0]+(c[0]-a[0])/6},${b[1]+(c[1]-a[1])/6} ${c[0]-(e[0]-b[0])/6},${c[1]-(e[1]-b[1])/6} ${c}`}return d}
@@ -6224,6 +6224,8 @@ const npcFace=n=>n.face||n.imgs?.[0]?.img||'';
 const npcStand=n=>n.imgs?.[0]?.img||n.face||'';
 const npcOrigin=n=>n.origin||n.home||'';// older entries kept a home base; the rulebook field is origin
 const npcMine=n=>GM||(!!n.by&&n.by===USER);
+// others may edit a public entry only while its author (or the GM) leaves 「다른 사람도 편집 가능」 on; entries from before the option count as on
+const npcCanEdit=n=>npcMine(n)||(!n.hidden&&n.openEdit!==false);
 const npcGoalSeen=n=>n.goalOpen||npcMine(n);
 // relation crest (a cell of the drawn npc-badges strip) with its Korean name under it
 const relBadge=(k,big)=>{const[r,n,e]=relOf(k);return`<span class="rb b-${r}${big?' big':''}" title="${n}" style="--bx:${REL.findIndex(x=>x[0]===r)*25}%"><i class="rb-ic"></i><em>${n}${big?`<small>${e}</small>`:''}</em></span>`};// big = the ribbon beside the identity line
@@ -6261,7 +6263,7 @@ function npcDetail(n,enter){if(!n)return`<div class="nd empty"><div class="nd-ph
    ${mine&&n.secret?`<div class="nd-sec"><small>비밀 · SECRET — GM과 등록한 사람만</small><p>${esc(n.secret)}</p></div>`:''}
    <div class="nd-by">${n.by?`등록 · ${esc(n.by)}`:''}</div>
    <div class="nd-acts">${GM?`<button class="btn sm" data-act="npcstage" data-id="${n.id}"><i class="gi" data-ic="stage"></i> 무대에 올리기</button>`:''}
-    ${1?`<button class="btn sm gold" data-act="npcedit" data-id="${n.id}"><i class="gi" data-ic="pen"></i> 편집</button>`:''}
+    ${npcCanEdit(n)?`<button class="btn sm gold" data-act="npcedit" data-id="${n.id}"><i class="gi" data-ic="pen"></i> 편집</button>`:'<span class="muted" style="font-size:12px;align-self:center">🔒 등록한 사람만 편집할 수 있어요</span>'}
     ${GM&&n.goal?`<button class="btn sm" data-act="npcgoal" data-id="${n.id}">${n.goalOpen?'목표 숨기기':'목표 공개'}</button>`:''}
     ${GM?`<button class="btn sm" data-act="npchide" data-id="${n.id}">${n.hidden?'플레이어에게 공개':'플레이어에게 숨기기'}</button>`:''}
     ${mine?`<button class="btn sm x" data-act="npcrm" data-id="${n.id}">삭제</button>`:''}</div></div>`}
@@ -6287,8 +6289,8 @@ function renderNpc(){const list=npcList(),known=P.npcs.filter(n=>!n.hidden||npcM
 let NW=null;
 const NW_STEPS=['role','who','persona','tie','goal','look','done'];
 const NW_N={role:'역할',who:'정체',persona:'성격',tie:'관계',goal:'목표 · 비밀',look:'모습',done:'등록'};
-const npcBlank=()=>({id:uid(),name:'',title:'',species:'',origin:'',role:'',rel:'neutral',emo:{},traits:[],theme:'',goal:'',goalOpen:false,secret:'',villain:'',face:'',imgs:[],hidden:false,by:USER});
-function npcWiz(id){const ex=id&&P.npcs.find(n=>n.id===id);if(ex&&ex.hidden&&!npcMine(ex))return;// anyone at the table may edit a known NPC; its secret stays with the author and the GM
+const npcBlank=()=>({id:uid(),name:'',title:'',species:'',origin:'',role:'',rel:'neutral',emo:{},traits:[],theme:'',goal:'',goalOpen:false,secret:'',villain:'',face:'',imgs:[],hidden:false,openEdit:true,by:USER});
+function npcWiz(id){const ex=id&&P.npcs.find(n=>n.id===id);if(ex&&!npcCanEdit(ex))return toast('등록한 사람만 편집할 수 있는 인물이에요',1);// others edit a public NPC only when its author allows it; its secret stays with the author and the GM
   NW={i:ex?1:0,edit:!!ex,o:Object.assign(npcBlank(),JSON.parse(JSON.stringify(ex||{})))};NW.o.emo=NW.o.emo||{};NW.o.traits=NW.o.traits||[];NW.o.imgs=NW.o.imgs||[];NW.base=ex?JSON.parse(JSON.stringify(NW.o)):null;renderNW()}
 const rollTitle=()=>{const noun=RULES.idNoun[rd(20)-1][Math.ceil(rd(6)/2)-1],adj=RULES.idAdj[rd(20)-1];return`${adj[rd(6)<=3?0:1]} ${noun}`};
 function npcRandom(){const o=NW.o,r=NPC_ROLES.find(x=>x.k===o.role)||NPC_ROLES[rd(NPC_ROLES.length)-1];o.role=r.k;o.rel=r.rel;
@@ -6331,6 +6333,7 @@ function nwBody(st){const o=NW.o;
     ${npcGoalSeen(o)?`<span class="wtip">목표</span>${nwTa('goal','예: 잃어버린 왕관을 되찾아 가문을 다시 세운다')}
     <label class="ck"><input type="checkbox" data-nwc="goalOpen"${o.goalOpen?' checked':''}> 목표를 처음부터 모두에게 공개</label>`:'<p class="wtip">목표는 비공개예요 — 작성자와 GM만 볼 수 있고, 편집해도 그대로 남아요.</p>'}
     ${npcMine(o)?`<span class="wtip">비밀 — GM과 작성자만 볼 수 있어요</span>${nwTa('secret','예: 사실 왕관을 훔친 건 자기 자신이다')}`:'<p class="wtip">비밀은 작성자와 GM만 볼 수 있어요. 편집해도 그대로 남아요.</p>'}
+    ${npcMine(o)?`<label class="ck"><input type="checkbox" data-nwc="openEdit"${o.openEdit!==false?' checked':''}> 공개된 인물을 다른 사람도 편집 가능 (끄면 나와 GM만 편집)</label>`:''}
     ${GM?`<label class="ck"><input type="checkbox" data-nwc="hidden"${o.hidden?' checked':''}> 플레이어에게 아직 숨기기 (인물사전에 ??? 로 표시)</label>`:''}</div>
     ${GM?`<div class="wh" style="padding:22px 0 8px"><small>VILLAIN</small><h2 style="font-size:20px">빌런 등급 (GM)</h2><p>빌런은 울티마 포인트로 도주·회복·재굴림을 할 수 있어요.</p></div>
     <div class="wgrid">${VILLAIN.map(([k,n,up,d])=>`<button class="wc${(o.villain||'')===k?' on':''}" data-nw="set" data-k="villain" data-v="${k}"><span class="k">${up?'ULTIMA '+up:'—'}</span><b>${n}</b><p>${d}</p></button>`).join('')}</div>`:''}</div>`;
@@ -6342,7 +6345,7 @@ function nwBody(st){const o=NW.o;
     <div class="wsum" style="flex:1;margin:0">${[['NAME',o.name],['IDENTITY',o.title],['SPECIES',o.species],['ORIGIN',npcOrigin(o)],['RELATION',relOf(o.rel)[1]],['FEELINGS',NPC_EMO.map(([k])=>o.emo[k]).filter(Boolean).join(' · ')],['TRAITS',o.traits.join(', ')],['THEME',o.theme],['VILLAIN',VILLAIN.find(x=>x[0]===(o.villain||''))?.[1]]].filter(x=>x[1]).map(([k,v])=>`<div><small>${k}</small>${esc(v)}</div>`).join('')}</div></div>
     ${o.hidden?'<p class="wtip">비공개로 등록돼요. 플레이어에게는 ??? 카드로 보여요.</p>':''}</div>`}
 function npcFinish(){let o=NW.o;o.name=o.name.trim();if(!o.name)return;o.t=o.t||Date.now();
-  const i=P.npcs.findIndex(n=>n.id===o.id),isNew=i<0;if(NW.edit&&isNew){NW=null;$('#modal').innerHTML='';toast('다른 창에서 삭제된 인물이에요',1);render();return}if(isNew)P.npcs.push(o);else{o=mergeChanged(NW.base||{},o,P.npcs[i]);P.npcs[i]=o}
+  const i=P.npcs.findIndex(n=>n.id===o.id),isNew=i<0;if(NW.edit&&isNew){NW=null;$('#modal').innerHTML='';toast('다른 창에서 삭제된 인물이에요',1);render();return}if(!isNew&&!npcCanEdit(P.npcs[i])){NW=null;$('#modal').innerHTML='';toast('등록한 사람이 편집을 잠갔어요 — 저장하지 못했어요',1);render();return}if(isNew)P.npcs.push(o);else{o=mergeChanged(NW.base||{},o,P.npcs[i]);P.npcs[i]=o}
   NW=null;$('#modal').innerHTML='';NPC_V.sel=o.id;saveP();
   if(isNew&&!o.hidden){logText(USER,`인물사전에 새 인물 등록 — ${o.name}`);FXB.emit({type:'npcnew',id:o.id,name:o.name,title:o.title||'',rel:o.rel,img:npcFace(o)})}
   else toast(isNew?`${o.name} 등록 (비공개)`:`${o.name} 저장했어요`);render()}
