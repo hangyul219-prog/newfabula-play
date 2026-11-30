@@ -2,7 +2,8 @@
 // players (and the GM's "플레이어 화면" window) see the scene full-screen; the old top bar, log drawer and character dock stay in the
 // DOM (hidden) and are reached through a pause menu (Esc), so every existing handler keeps working. fu.gf=false brings the web layout back.
 const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:0,
-  init(){if(!this.on)return;document.documentElement.classList.add('gf');showLog=false;renderDrawer();
+  init(){if(!this.on)return;if(localStorage.getItem('fu.whl')===null)LS.set('fu.whl',true);// players' game screen starts in scroll mode (Metaphor command wheel); a choice already made is kept
+    document.documentElement.classList.add('gf');showLog=false;renderDrawer();
     this.seen=this.lastChat()?.t||0;setInterval(()=>this.tick(),400);
     addEventListener('keydown',e=>this.key(e));
     document.addEventListener('click',e=>{const b=e.target.closest('[data-gf]');if(b){e.preventDefault();this.run(b.dataset.gf)}},true)},
