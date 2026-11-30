@@ -1,0 +1,66 @@
+/* ================= game feel: the player's window is the game screen (no web chrome) */
+// players (and the GM's "플레이어 화면" window) see the scene full-screen; the old top bar, log drawer and character dock stay in the
+// DOM (hidden) and are reached through a pause menu (Esc), so every existing handler keeps working. fu.gf=false brings the web layout back.
+const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:0,
+  init(){if(!this.on)return;document.documentElement.classList.add('gf');showLog=false;renderDrawer();
+    this.seen=this.lastChat()?.t||0;setInterval(()=>this.tick(),400);
+    addEventListener('keydown',e=>this.key(e));
+    document.addEventListener('click',e=>{const b=e.target.closest('[data-gf]');if(b){e.preventDefault();this.run(b.dataset.gf)}},true)},
+  lastChat(){const c=LS.get('fu.chat',[]);return Array.isArray(c)?c[c.length-1]:null},
+  busy(){return !!($('#modal')?.children.length||byId('pcpick')||byId('audpop')||$('.tut-box,.tut-menu'))},
+  typing(e){const t=e.target;return t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))},
+  key(e){
+    if(e.key==='Escape'){if(this.menu){this.close();e.preventDefault();return}
+      if(showLog&&this.typing(e)){showLog=false;renderDrawer();e.preventDefault();return}
+      if(this.dock){this.setDock(false);e.preventDefault();return}
+      if(!this.busy()&&!this.typing(e)&&!byId('view')?.classList.contains('saying')){this.open();e.preventDefault()}return}
+    if(this.typing(e))return;
+    if(this.menu){const L=[...this.menu.querySelectorAll('.cmd:not(:disabled)')],i=L.findIndex(x=>x.classList.contains('on'));
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();this.hl(L[(i+(e.key==='ArrowDown'?1:-1)+L.length)%L.length])}
+      if(e.key==='Enter'){e.preventDefault();this.menu.querySelector('.cmd.on')?.click()}
+      return}
+    if(this.busy())return;
+    if(e.key==='Tab'){e.preventDefault();this.setDock(!this.dock)}
+    else if(e.key===' '&&this.actBtn()){e.preventDefault();this.actBtn().click()}
+    else if(e.key==='Enter'&&tab!=='stage'){e.preventDefault();this.chat()}},
+  actBtn(){const b=$('#dock [data-g="act"]');return b&&!b.disabled&&b.classList.contains('pulse')?b:null},
+  setDock(v){this.dock=v;document.documentElement.classList.toggle('gf-dock',v)},
+  chat(){showLog=true;dtab='chat';renderDrawer();setTimeout(()=>byId('chatin')?.focus(),0)},
+  click(sel){const b=$(sel);if(b)b.click();else toast('지금은 쓸 수 없어요',1)},
+  items(){const pc=CH[myPcId()];return[
+    ['resume','계속하기','RESUME'],
+    this.actBtn()&&['act','행동','COMMAND'],
+    ['dock',this.dock?'내 캐릭터 패널 닫기':'내 캐릭터 패널','PARTY'],
+    ['chat','잡담 · 판정 기록','CHAT'],
+    ['npc','인물사전','ARCHIVE'],
+    ['pc',pc?`캐릭터 바꾸기 · ${pc.name}`:'캐릭터 선택','HERO'],
+    ['audio','소리','SOUND'],['net','온라인','ONLINE'],['tut','사용법','HELP'],
+    ['theme','테마 바꾸기','THEME'],['web','웹 화면으로 보기','CLASSIC'],['out','로그아웃','LOG OUT']].filter(Boolean)},
+  open(){this.close();const m=document.createElement('div');m.className='gf-menu';
+    m.innerHTML=`<div class="gf-dim" data-gf="resume"></div><div class="actx enter"><div class="act-box"><div class="ax-head"><div><small>MENU · 일시정지</small><b>PAUSE</b></div></div>
+      <div class="act-main"><nav class="cmds">${this.items().map(([k,n,en])=>`<button class="cmd" data-gf="${k}"><b>${esc(n)}</b><small>${en}</small></button>`).join('')}</nav></div>
+      <div class="foot"><span class="gf-keys">Esc 닫기 · ↑↓ 선택 · Enter 결정 · Tab 내 캐릭터 · Space 행동</span></div></div></div>`;
+    document.body.append(m);this.menu=m;
+    m.addEventListener('mouseover',e=>{const b=e.target.closest('.cmd');if(b)this.hl(b)});
+    this.hl(m.querySelector('.cmd'))},
+  hl(b){if(!b||!this.menu)return;this.menu.querySelectorAll('.cmd.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.focus({preventScroll:true})},
+  close(){this.menu?.remove();this.menu=null},
+  run(k){this.close();({
+    resume(){},act:()=>this.actBtn()?.click(),dock:()=>this.setDock(!this.dock),chat:()=>this.chat(),
+    npc:()=>this.click('#topr [data-act="npcclose"]'),pc:()=>this.click('#pcbtn'),audio:()=>{BGM.unlock();audioPop()},
+    net:()=>this.click('#netbtn'),tut:()=>this.click('#tutbtn'),out:()=>this.click('#outbtn'),
+    theme:()=>{const s=byId('themesel');if(!s)return;const o=[...s.options],i=o.findIndex(x=>x.value===s.value);s.value=o[(i+1)%o.length].value;s.dispatchEvent(new Event('change',{bubbles:true}));toast('테마 · '+s.selectedOptions[0].textContent)},
+    web:()=>{localStorage.setItem('fu.gf','0');location.reload()}}[k]||(()=>{}))()},
+  // new chat lines float over the scene for a few seconds while the log is folded
+  // my turn: a command prompt on the scene (the real 행동 button lives in the hidden dock)
+  prompt(){const want=tab==='combat'&&!this.menu&&!this.dock&&!this.busy()&&this.actBtn();let p=byId('gf-act');
+    if(!want){p?.remove();return}
+    if(!p){p=document.createElement('button');p.id='gf-act';p.dataset.gf='act';p.innerHTML=`<small>Space</small><b>COMMAND</b><i>${esc(CH[myPcId()]?.name||'')} · 행동</i>`;document.body.append(p)}},
+  tick(){this.prompt();const m=this.lastChat();if(!m||(m.t||0)<=this.seen)return;this.seen=m.t;if(showLog)return;
+    let f=byId('gf-feed');if(!f){f=document.createElement('div');f.id='gf-feed';document.body.append(f)}
+    const d=document.createElement('div');d.className='gf-line';d.innerHTML=chatHTML(m);f.append(d);
+    while(f.children.length>4)f.firstElementChild.remove();setTimeout(()=>d.classList.add('out'),6500);setTimeout(()=>d.remove(),7300)}};
+// plain classic-mode switch back for anyone who chose the web layout: Esc menu isn't there, so a small button in the top bar
+if(!GM&&!GF.on){const t=$('#topr');if(t)new MutationObserver(()=>{if(!byId('gfback')){const b=document.createElement('button');b.id='gfback';b.className='tbtn';b.textContent='게임 화면';b.onclick=()=>{localStorage.removeItem('fu.gf');location.reload()};t.append(b)}}).observe(t,{childList:true})}
+GF.init();
+/* ================= end game feel */
