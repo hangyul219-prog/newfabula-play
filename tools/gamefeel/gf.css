@@ -75,3 +75,28 @@ html[data-theme="ff"] #gf-wipe i{animation:gfwf .9s steps(9) both}
 @keyframes gfwf{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(50% 0 50% 0)}}
 html[data-theme="octo"] #gf-wipe i{animation:gfwo 1s ease-out both}
 @keyframes gfwo{0%,25%{opacity:1}100%{opacity:0}}
+/* action name plate at the top of the battle screen, per series */
+#gf-an{position:fixed;left:50%;top:16%;z-index:119;transform:translateX(-50%);pointer-events:none;white-space:nowrap;animation:gfan .22s ease-out;transition:opacity .35s}
+#gf-an.out{opacity:0}
+#gf-an b{display:block;font-weight:700}
+@keyframes gfan{from{opacity:0;transform:translateX(-50%) translateY(-8px)}}
+html[data-theme="ff"] #gf-an{min-width:420px;text-align:center;border:9px solid transparent;border-image:var(--ffc-win) 20 / 9px stretch;background:var(--ffw-fill) padding-box;padding:6px 28px;font:22px var(--ffk);color:#fff}
+html[data-theme="octo"] #gf-an{padding:6px 34px;background:rgba(8,8,10,.78);border-top:1px solid rgba(230,214,170,.55);border-bottom:1px solid rgba(230,214,170,.55);font:600 20px "Cinzel","Gowun Batang",serif;color:#f4ead2;letter-spacing:.06em}
+html[data-theme="metaphor"] #gf-an{padding:10px 56px 12px;background:var(--mtc-box) center/100% 100% no-repeat;font:900 24px "Bodoni Moda","Nanum Myeongjo",serif;color:#f3eee2;letter-spacing:.04em}
+html[data-theme="metaphor"] #gf-an.foe{filter:hue-rotate(-12deg) saturate(1.4)}
+body.gf-an-on .h-turn{opacity:0;transition:opacity .15s}
+/* Metaphor main menu (reference: the game's own menu) — huge serif words stepping down a diagonal, hero art on the right, money bottom right */
+.gf-menu .gf-hero{position:absolute;right:0;bottom:0;height:96%;width:52%;z-index:0;pointer-events:none;display:flex;justify-content:flex-end;align-items:flex-end;animation:gfhero .35s ease-out}
+.gf-menu .gf-hero img{height:100%;width:auto;max-width:100%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 10px 30px rgba(0,0,0,.6))}
+@keyframes gfhero{from{opacity:0;transform:translateX(40px)}}
+.gf-menu .gf-money{position:absolute;right:4%;bottom:5%;z-index:2;display:flex;align-items:baseline;gap:12px;color:#f3eee2;font:900 38px/1 "Bodoni Moda",serif;text-shadow:0 2px 8px #000}
+.gf-menu .gf-money small{font-size:13px;letter-spacing:.3em;opacity:.8}
+html[data-theme="ff"] .gf-menu .gf-money{font:26px var(--ffk);border:9px solid transparent;border-image:var(--ffc-win) 20 / 9px stretch;background:var(--ffw-fill) padding-box;padding:6px 16px}
+html[data-theme="octo"] .gf-menu .gf-money{font:600 28px "Cinzel",serif;color:#f4ead2}
+html[data-theme="metaphor"] .gf-menu .actx{transform:rotate(-7deg);transform-origin:0 0;top:4%!important}
+html[data-theme="metaphor"] .gf-menu .cmds{gap:0!important;margin-top:4px}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_){margin-left:calc(var(--i,0) * 26px);padding:0 18px!important}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_) small{font-size:44px!important;line-height:.92!important;letter-spacing:-.01em}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_) b{font-size:12px!important;margin-top:-2px}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_).on small{font-size:56px!important}
+html[data-theme="metaphor"] .gf-menu .foot{transform:rotate(7deg);transform-origin:0 0}

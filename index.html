@@ -7463,6 +7463,31 @@ html[data-theme="ff"] #gf-wipe i{animation:gfwf .9s steps(9) both}
 @keyframes gfwf{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(50% 0 50% 0)}}
 html[data-theme="octo"] #gf-wipe i{animation:gfwo 1s ease-out both}
 @keyframes gfwo{0%,25%{opacity:1}100%{opacity:0}}
+/* action name plate at the top of the battle screen, per series */
+#gf-an{position:fixed;left:50%;top:16%;z-index:119;transform:translateX(-50%);pointer-events:none;white-space:nowrap;animation:gfan .22s ease-out;transition:opacity .35s}
+#gf-an.out{opacity:0}
+#gf-an b{display:block;font-weight:700}
+@keyframes gfan{from{opacity:0;transform:translateX(-50%) translateY(-8px)}}
+html[data-theme="ff"] #gf-an{min-width:420px;text-align:center;border:9px solid transparent;border-image:var(--ffc-win) 20 / 9px stretch;background:var(--ffw-fill) padding-box;padding:6px 28px;font:22px var(--ffk);color:#fff}
+html[data-theme="octo"] #gf-an{padding:6px 34px;background:rgba(8,8,10,.78);border-top:1px solid rgba(230,214,170,.55);border-bottom:1px solid rgba(230,214,170,.55);font:600 20px "Cinzel","Gowun Batang",serif;color:#f4ead2;letter-spacing:.06em}
+html[data-theme="metaphor"] #gf-an{padding:10px 56px 12px;background:var(--mtc-box) center/100% 100% no-repeat;font:900 24px "Bodoni Moda","Nanum Myeongjo",serif;color:#f3eee2;letter-spacing:.04em}
+html[data-theme="metaphor"] #gf-an.foe{filter:hue-rotate(-12deg) saturate(1.4)}
+body.gf-an-on .h-turn{opacity:0;transition:opacity .15s}
+/* Metaphor main menu (reference: the game's own menu) — huge serif words stepping down a diagonal, hero art on the right, money bottom right */
+.gf-menu .gf-hero{position:absolute;right:0;bottom:0;height:96%;width:52%;z-index:0;pointer-events:none;display:flex;justify-content:flex-end;align-items:flex-end;animation:gfhero .35s ease-out}
+.gf-menu .gf-hero img{height:100%;width:auto;max-width:100%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 10px 30px rgba(0,0,0,.6))}
+@keyframes gfhero{from{opacity:0;transform:translateX(40px)}}
+.gf-menu .gf-money{position:absolute;right:4%;bottom:5%;z-index:2;display:flex;align-items:baseline;gap:12px;color:#f3eee2;font:900 38px/1 "Bodoni Moda",serif;text-shadow:0 2px 8px #000}
+.gf-menu .gf-money small{font-size:13px;letter-spacing:.3em;opacity:.8}
+html[data-theme="ff"] .gf-menu .gf-money{font:26px var(--ffk);border:9px solid transparent;border-image:var(--ffc-win) 20 / 9px stretch;background:var(--ffw-fill) padding-box;padding:6px 16px}
+html[data-theme="octo"] .gf-menu .gf-money{font:600 28px "Cinzel",serif;color:#f4ead2}
+html[data-theme="metaphor"] .gf-menu .actx{transform:rotate(-7deg);transform-origin:0 0;top:4%!important}
+html[data-theme="metaphor"] .gf-menu .cmds{gap:0!important;margin-top:4px}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_){margin-left:calc(var(--i,0) * 26px);padding:0 18px!important}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_) small{font-size:44px!important;line-height:.92!important;letter-spacing:-.01em}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_) b{font-size:12px!important;margin-top:-2px}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_).on small{font-size:56px!important}
+html[data-theme="metaphor"] .gf-menu .foot{transform:rotate(7deg);transform-origin:0 0}
 </style><script id="gf-js">/* ================= game feel: the player's window is the game screen (no web chrome) */
 // players (and the GM's "플레이어 화면" window) see the scene full-screen; the old top bar, log drawer and character dock stay in the
 // DOM (hidden) and are reached through a pause menu (Esc), so every existing handler keeps working. fu.gf=false brings the web layout back.
@@ -7502,10 +7527,12 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
     ['audio','소리','SOUND'],['net','온라인','ONLINE'],['tut','사용법','HELP'],
     ['theme','테마 바꾸기','THEME'],['web','웹 화면으로 보기','CLASSIC'],['out','로그아웃','LOG OUT']].filter(Boolean)},
   open(){this.close();const m=document.createElement('div');m.className='gf-menu';
-    m.innerHTML=`<div class="gf-dim" data-gf="resume"></div><div class="actx enter"><div class="act-box"><div class="ax-head"><div><small>MENU · 일시정지</small><b>PAUSE</b></div></div>
-      <div class="act-main"><nav class="cmds">${this.items().map(([k,n,en])=>`<button class="cmd" data-gf="${k}"><b>${esc(n)}</b><small>${en}</small></button>`).join('')}</nav></div>
+    // the hero's own art and money sit beside the list, as in the series' main menus (Metaphor: big figure on the right, money bottom right)
+    const pc=CH[myPcId()],art=pc&&(pc.stand?.[0]?.img||pc.full||pc.portrait||'');
+    m.innerHTML=`<div class="gf-dim" data-gf="resume"></div>${art?`<div class="gf-hero"><img data-img="${art}" alt=""></div>`:''}${pc?`<div class="gf-money"><small>ZENIT</small><b>${(+pc.zenit||0).toLocaleString()}</b></div>`:''}<div class="actx enter"><div class="act-box"><div class="ax-head"><div><small>MENU · 일시정지</small><b>PAUSE</b></div></div>
+      <div class="act-main"><nav class="cmds">${this.items().map(([k,n,en],i)=>`<button class="cmd" data-gf="${k}" style="--i:${i}"><b>${esc(n)}</b><small>${en}</small></button>`).join('')}</nav></div>
       <div class="foot"><span class="gf-keys">Esc 닫기 · ↑↓ 선택 · Enter 결정 · Tab 내 캐릭터 · Space 행동</span></div></div></div>`;
-    document.body.append(m);this.menu=m;SFX.play('rustle');
+    document.body.append(m);this.menu=m;SFX.play('rustle');if(art)hydrate(m);
     m.addEventListener('mouseover',e=>{const b=e.target.closest('.cmd');if(b)this.hl(b)});
     this.hl(m.querySelector('.cmd'))},
   hl(b){if(!b||!this.menu)return;if(!b.classList.contains('on')&&this.menu.querySelector('.cmd.on'))SFX.play('tick');this.menu.querySelectorAll('.cmd.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.focus({preventScroll:true})},
@@ -7551,6 +7578,13 @@ const CAM={pin:0,cur:'',
     setTimeout(()=>this.set(el,1.04,500),380);setTimeout(()=>{this.pin=0},900)}};
 if(typeof HFX!=='undefined'){const h0=HFX.hit;HFX.hit=function(el){const r=h0.apply(this,arguments);if(r)CAM.hit(el);return r}}
 setInterval(()=>CAM.tick(),250);
+// action name plate (everyone): like FF / Octopath / Metaphor, the skill or weapon in use is named at the top of the battle screen.
+// rides on the dice broadcast every window already receives, so all players see the same plate
+function actName(ev){if(VOL.fx===false||tab!=='combat'||!ev?.label)return;const n=String(ev.label).split(' → ')[0].replace(/\s*·\s*DL.*$/,'').trim();if(!n)return;
+  byId('gf-an')?.remove();const p=document.createElement('div');p.id='gf-an';p.className=ev.side==='npc'?'foe':'';p.innerHTML=`<b>${esc(n)}</b>`;const ar=byId('arena')?.getBoundingClientRect();if(ar){p.style.left=ar.left+ar.width/2+'px';p.style.top=ar.top+Math.max(70,ar.height*.1)+'px'}
+  document.body.append(p);document.body.classList.add('gf-an-on');
+  setTimeout(()=>p.classList.add('out'),1700);setTimeout(()=>{p.remove();if(!byId('gf-an'))document.body.classList.remove('gf-an-on')},2100)}
+if(typeof FXP!=='undefined'){const d0=FXP.dice;FXP.dice=function(ev){actName(ev);return d0.apply(this,arguments)}}
 GF.init();
 if(GF.on){const r0=render;render=function(){r0.apply(this,arguments);GF.viewed()}}
 /* ================= end game feel */

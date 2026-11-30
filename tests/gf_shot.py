@@ -24,7 +24,7 @@ def run(p,th):
     pg.goto(U);pg.evaluate("s=>{localStorage.clear();for(const k in s)localStorage.setItem(k,s[k])}",{'fu.user':json.dumps('GM'),'fu.role':json.dumps('gm'),'fu.room':'','fu.fbcfg':'offline','fu.theme':json.dumps(th),'fu.play.tab':json.dumps('combat')})
     pg.reload();boot(pg)
     pg.evaluate((D/'t_auto.js').read_text(encoding='utf-8'));pg.evaluate(FIG)
-    pg.evaluate("()=>{T.reset();CH.c1.sprite='t-h';CH.c2.sprite='t-h2';CH.c3.sprite='t-h';CH.c1.owner='P1';for(const e of P.combat.enemies)e.img='t-f';saveC();saveP();document.querySelector('#tabs [data-tab=\"combat\"]')?.click();renderCombat()}")
+    pg.evaluate("()=>{T.reset();CH.c1.sprite='t-h';CH.c2.sprite='t-h2';CH.c3.sprite='t-h';CH.c1.owner='P1';CH.c1.full='t-h';CH.c1.zenit=3374;for(const e of P.combat.enemies)e.img='t-f';saveC();saveP();document.querySelector('#tabs [data-tab=\"combat\"]')?.click();renderCombat()}")
     pg.wait_for_timeout(1500);pg.screenshot(path=str(OUT/f'gf_gm_combat_{th}.png'))
     # the player's own window: same saved data, player role
     for v in ['combat','stage','map']:

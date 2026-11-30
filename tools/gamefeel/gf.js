@@ -37,10 +37,12 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
     ['audio','소리','SOUND'],['net','온라인','ONLINE'],['tut','사용법','HELP'],
     ['theme','테마 바꾸기','THEME'],['web','웹 화면으로 보기','CLASSIC'],['out','로그아웃','LOG OUT']].filter(Boolean)},
   open(){this.close();const m=document.createElement('div');m.className='gf-menu';
-    m.innerHTML=`<div class="gf-dim" data-gf="resume"></div><div class="actx enter"><div class="act-box"><div class="ax-head"><div><small>MENU · 일시정지</small><b>PAUSE</b></div></div>
-      <div class="act-main"><nav class="cmds">${this.items().map(([k,n,en])=>`<button class="cmd" data-gf="${k}"><b>${esc(n)}</b><small>${en}</small></button>`).join('')}</nav></div>
+    // the hero's own art and money sit beside the list, as in the series' main menus (Metaphor: big figure on the right, money bottom right)
+    const pc=CH[myPcId()],art=pc&&(pc.stand?.[0]?.img||pc.full||pc.portrait||'');
+    m.innerHTML=`<div class="gf-dim" data-gf="resume"></div>${art?`<div class="gf-hero"><img data-img="${art}" alt=""></div>`:''}${pc?`<div class="gf-money"><small>ZENIT</small><b>${(+pc.zenit||0).toLocaleString()}</b></div>`:''}<div class="actx enter"><div class="act-box"><div class="ax-head"><div><small>MENU · 일시정지</small><b>PAUSE</b></div></div>
+      <div class="act-main"><nav class="cmds">${this.items().map(([k,n,en],i)=>`<button class="cmd" data-gf="${k}" style="--i:${i}"><b>${esc(n)}</b><small>${en}</small></button>`).join('')}</nav></div>
       <div class="foot"><span class="gf-keys">Esc 닫기 · ↑↓ 선택 · Enter 결정 · Tab 내 캐릭터 · Space 행동</span></div></div></div>`;
-    document.body.append(m);this.menu=m;SFX.play('rustle');
+    document.body.append(m);this.menu=m;SFX.play('rustle');if(art)hydrate(m);
     m.addEventListener('mouseover',e=>{const b=e.target.closest('.cmd');if(b)this.hl(b)});
     this.hl(m.querySelector('.cmd'))},
   hl(b){if(!b||!this.menu)return;if(!b.classList.contains('on')&&this.menu.querySelector('.cmd.on'))SFX.play('tick');this.menu.querySelectorAll('.cmd.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.focus({preventScroll:true})},
@@ -86,6 +88,13 @@ const CAM={pin:0,cur:'',
     setTimeout(()=>this.set(el,1.04,500),380);setTimeout(()=>{this.pin=0},900)}};
 if(typeof HFX!=='undefined'){const h0=HFX.hit;HFX.hit=function(el){const r=h0.apply(this,arguments);if(r)CAM.hit(el);return r}}
 setInterval(()=>CAM.tick(),250);
+// action name plate (everyone): like FF / Octopath / Metaphor, the skill or weapon in use is named at the top of the battle screen.
+// rides on the dice broadcast every window already receives, so all players see the same plate
+function actName(ev){if(VOL.fx===false||tab!=='combat'||!ev?.label)return;const n=String(ev.label).split(' → ')[0].replace(/\s*·\s*DL.*$/,'').trim();if(!n)return;
+  byId('gf-an')?.remove();const p=document.createElement('div');p.id='gf-an';p.className=ev.side==='npc'?'foe':'';p.innerHTML=`<b>${esc(n)}</b>`;const ar=byId('arena')?.getBoundingClientRect();if(ar){p.style.left=ar.left+ar.width/2+'px';p.style.top=ar.top+Math.max(70,ar.height*.1)+'px'}
+  document.body.append(p);document.body.classList.add('gf-an-on');
+  setTimeout(()=>p.classList.add('out'),1700);setTimeout(()=>{p.remove();if(!byId('gf-an'))document.body.classList.remove('gf-an-on')},2100)}
+if(typeof FXP!=='undefined'){const d0=FXP.dice;FXP.dice=function(ev){actName(ev);return d0.apply(this,arguments)}}
 GF.init();
 if(GF.on){const r0=render;render=function(){r0.apply(this,arguments);GF.viewed()}}
 /* ================= end game feel */
