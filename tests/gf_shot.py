@@ -28,7 +28,7 @@ def run(p,th):
     pg.wait_for_timeout(1500);pg.screenshot(path=str(OUT/f'gf_gm_combat_{th}.png'))
     # the player's own window: same saved data, player role
     for v in ['combat','stage','map']:
-        pg.evaluate("v=>{P.view=v;saveP();localStorage.setItem('fu.role','pl');localStorage.setItem('fu.user',JSON.stringify('P1'))}",v)
+        pg.evaluate("v=>{P.view=v;saveP();localStorage.setItem('fu.role','pl');localStorage.setItem('fu.user','P1')}",v)
         pg.reload();boot(pg);pg.evaluate(FIG);pg.evaluate("()=>{render()}");pg.wait_for_timeout(1800)
         pg.screenshot(path=str(OUT/f'gf_pl_{v}_{th}.png'))
     pg.keyboard.press('Escape');pg.wait_for_timeout(900);pg.screenshot(path=str(OUT/f'gf_pl_esc_{th}.png'))
