@@ -55,14 +55,20 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
   // the GM moving everyone to another screen (combat / stage / map) cuts with a theme wipe instead of a page swap
   last:'',wipe(){if(VOL.fx===false)return;byId('gf-wipe')?.remove();const w=document.createElement('div');w.id='gf-wipe';w.innerHTML='<i></i>';document.body.append(w);SFX.play('scene');setTimeout(()=>w.remove(),1100)},
   viewed(){if(this.last&&tab!==this.last)this.wipe();this.last=tab},
+  // the floating lines wear the chat log's own theme look: its #log.chat rules are copied once for #gf-feed (no art is duplicated)
+  chatLook(){if(byId('gf-chat-clone'))return;const out=[];
+    for(const sh of document.styleSheets){let rs;try{rs=sh.cssRules}catch(e){continue}
+      for(const r of rs)if(r.selectorText&&r.selectorText.includes('#log.chat'))out.push(r.cssText.split('#log.chat').join('#gf-feed'))}
+    const st=document.createElement('style');st.id='gf-chat-clone';st.textContent=out.join(' ');byId('gf-css')?.before(st)},
   // my turn: a command prompt on the scene (the real 행동 button lives in the hidden dock)
   prompt(){const want=tab==='combat'&&!this.menu&&!this.dock&&!this.busy()&&this.actBtn();let p=byId('gf-act');
     if(!want){p?.remove();return}
     if(!p){p=document.createElement('button');p.id='gf-act';p.dataset.gf='act';p.innerHTML=`<small>Space</small><b>COMMAND</b><i>${esc(CH[myPcId()]?.name||'')} · 행동</i>`;document.body.append(p)}},
-  tick(){this.prompt();const m=this.lastChat();if(!m||(m.t||0)<=this.seen)return;this.seen=m.t;if(showLog)return;
-    let f=byId('gf-feed');if(!f){f=document.createElement('div');f.id='gf-feed';document.body.append(f)}
-    const d=document.createElement('div');d.className='gf-line';d.innerHTML=chatHTML(m);f.append(d);
-    while(f.children.length>4)f.firstElementChild.remove();setTimeout(()=>d.classList.add('out'),6500);setTimeout(()=>d.remove(),7300)}};
+  tick(){this.prompt();const m=this.lastChat();if(!m||(m.t||0)<=this.seen)return;
+    const c=LS.get('fu.chat',[]),fresh=c.filter(x=>(x.t||0)>this.seen).slice(-4);this.seen=m.t;if(showLog)return;// every line since the last look, not only the newest
+    let f=byId('gf-feed');if(!f){f=document.createElement('div');f.id='gf-feed';document.body.append(f);this.chatLook()}
+    for(const x of fresh){const d=document.createElement('div');d.className='gf-line';d.innerHTML=chatHTML(x);f.append(d);setTimeout(()=>d.classList.add('out'),6500);setTimeout(()=>d.remove(),7300)}
+    while(f.children.length>4)f.firstElementChild.remove()}};
 // plain classic-mode switch back for anyone who chose the web layout: Esc menu isn't there, so a small button in the top bar
 if(!GM&&!GF.on){const t=$('#topr');if(t)new MutationObserver(()=>{if(!byId('gfback')){const b=document.createElement('button');b.id='gfback';b.className='tbtn';b.textContent='게임 화면';b.onclick=()=>{localStorage.removeItem('fu.gf');location.reload()};t.append(b)}}).observe(t,{childList:true})}
 

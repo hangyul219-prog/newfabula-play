@@ -17,6 +17,8 @@ html[data-theme="metaphor"].gf #dock:not(#_){background:var(--mtc-bg,#071012) ce
 #gf-feed .gf-line{animation:gfin2 .25s ease-out;transition:opacity .7s,transform .7s}
 #gf-feed .gf-line.out{opacity:0;transform:translateY(-8px)}
 #gf-feed .cm{margin:0;background:rgba(6,10,12,.72);padding:8px 12px}
+html[data-theme="ff"] #gf-feed .cm{border:9px solid transparent;border-image:var(--ffc-win) 20 / 9px stretch;background:var(--ffw-fill) padding-box;padding:4px 10px}
+#gf-feed:not(#_){overflow:visible;max-height:none;background:none;border:0;padding:0}
 @keyframes gfin2{from{opacity:0;transform:translateX(-16px)}}
 /* pause menu per theme: Metaphor = big Bodoni words on the red splash (scroll-mode look), FF = classic blue window at the right, Octo = centred command window */
 .gf-menu .cmd{transition:transform .18s cubic-bezier(.2,.9,.25,1)}
