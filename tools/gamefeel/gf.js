@@ -9,7 +9,7 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
   lastChat(){const c=LS.get('fu.chat',[]);return Array.isArray(c)?c[c.length-1]:null},
   busy(){return !!($('#modal')?.children.length||byId('pcpick')||byId('audpop')||$('.tut-box,.tut-menu'))},
   typing(e){const t=e.target;return t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))},
-  key(e){
+  key(e){if(byId('title')||byId('pcpick'))return;// title screen / hero select own the keyboard
     if(e.key==='Escape'){if(this.menu){this.close();e.preventDefault();return}
       if(showLog&&this.typing(e)){showLog=false;renderDrawer();e.preventDefault();return}
       if(this.dock){this.setDock(false);e.preventDefault();return}
@@ -40,18 +40,21 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
     m.innerHTML=`<div class="gf-dim" data-gf="resume"></div><div class="actx enter"><div class="act-box"><div class="ax-head"><div><small>MENU · 일시정지</small><b>PAUSE</b></div></div>
       <div class="act-main"><nav class="cmds">${this.items().map(([k,n,en])=>`<button class="cmd" data-gf="${k}"><b>${esc(n)}</b><small>${en}</small></button>`).join('')}</nav></div>
       <div class="foot"><span class="gf-keys">Esc 닫기 · ↑↓ 선택 · Enter 결정 · Tab 내 캐릭터 · Space 행동</span></div></div></div>`;
-    document.body.append(m);this.menu=m;
+    document.body.append(m);this.menu=m;SFX.play('rustle');
     m.addEventListener('mouseover',e=>{const b=e.target.closest('.cmd');if(b)this.hl(b)});
     this.hl(m.querySelector('.cmd'))},
-  hl(b){if(!b||!this.menu)return;this.menu.querySelectorAll('.cmd.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.focus({preventScroll:true})},
+  hl(b){if(!b||!this.menu)return;if(!b.classList.contains('on')&&this.menu.querySelector('.cmd.on'))SFX.play('tick');this.menu.querySelectorAll('.cmd.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');b.focus({preventScroll:true})},
   close(){this.menu?.remove();this.menu=null},
-  run(k){this.close();({
+  run(k){this.close();if(k!=='resume')SFX.play('tick');({
     resume(){},act:()=>this.actBtn()?.click(),dock:()=>this.setDock(!this.dock),chat:()=>this.chat(),
     npc:()=>this.click('#topr [data-act="npcclose"]'),pc:()=>this.click('#pcbtn'),audio:()=>{BGM.unlock();audioPop()},
     net:()=>this.click('#netbtn'),tut:()=>this.click('#tutbtn'),out:()=>this.click('#outbtn'),
     theme:()=>{const s=byId('themesel');if(!s)return;const o=[...s.options],i=o.findIndex(x=>x.value===s.value);s.value=o[(i+1)%o.length].value;s.dispatchEvent(new Event('change',{bubbles:true}));toast('테마 · '+s.selectedOptions[0].textContent)},
     web:()=>{localStorage.setItem('fu.gf','0');location.reload()}}[k]||(()=>{}))()},
   // new chat lines float over the scene for a few seconds while the log is folded
+  // the GM moving everyone to another screen (combat / stage / map) cuts with a theme wipe instead of a page swap
+  last:'',wipe(){if(VOL.fx===false)return;byId('gf-wipe')?.remove();const w=document.createElement('div');w.id='gf-wipe';w.innerHTML='<i></i>';document.body.append(w);SFX.play('scene');setTimeout(()=>w.remove(),1100)},
+  viewed(){if(this.last&&tab!==this.last)this.wipe();this.last=tab},
   // my turn: a command prompt on the scene (the real 행동 button lives in the hidden dock)
   prompt(){const want=tab==='combat'&&!this.menu&&!this.dock&&!this.busy()&&this.actBtn();let p=byId('gf-act');
     if(!want){p?.remove();return}
@@ -78,4 +81,5 @@ const CAM={pin:0,cur:'',
 if(typeof HFX!=='undefined'){const h0=HFX.hit;HFX.hit=function(el){const r=h0.apply(this,arguments);if(r)CAM.hit(el);return r}}
 setInterval(()=>CAM.tick(),250);
 GF.init();
+if(GF.on){const r0=render;render=function(){r0.apply(this,arguments);GF.viewed()}}
 /* ================= end game feel */
