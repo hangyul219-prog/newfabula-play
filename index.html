@@ -7486,6 +7486,21 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
     while(f.children.length>4)f.firstElementChild.remove();setTimeout(()=>d.classList.add('out'),6500);setTimeout(()=>d.remove(),7300)}};
 // plain classic-mode switch back for anyone who chose the web layout: Esc menu isn't there, so a small button in the top bar
 if(!GM&&!GF.on){const t=$('#topr');if(t)new MutationObserver(()=>{if(!byId('gfback')){const b=document.createElement('button');b.id='gfback';b.className='tbtn';b.textContent='게임 화면';b.onclick=()=>{localStorage.removeItem('fu.gf');location.reload()};t.append(b)}}).observe(t,{childList:true})}
+
+// camera (everyone): while a command is being chosen the scene leans toward the actor; a hit punches in on the target.
+// uses the `scale` property on #units / #bgl only — the hit shake owns `translate`, so the two never fight
+const CAM={pin:0,cur:'',
+  set(el,z,ms){const ar=byId('arena');if(!ar)return;
+    for(const[id,k]of[['units',1],['bgl',.45]]){const n=byId(id);if(!n)continue;
+      if(el){const a=ar.getBoundingClientRect(),b=el.getBoundingClientRect();n.style.transformOrigin=`${((b.left+b.width/2-a.left)/a.width*100).toFixed(1)}% ${((b.top+b.height*.6-a.top)/a.height*100).toFixed(1)}%`}
+      n.style.transition=`scale ${ms}ms cubic-bezier(.2,.8,.2,1)`;n.style.scale=z===1?'':String(1+(z-1)*k)}},
+  unit(k){return k&&byId('units')?.querySelector(`[data-k="${CSS.escape(k)}"]`)},
+  tick(){if(Date.now()<this.pin)return;const k=AF.k&&$('#modal .actx')&&tab==='combat'?AF.k:'';if(k===this.cur)return;this.cur=k;
+    const el=this.unit(k);this.set(el,el?1.07:1,el?700:600)},
+  hit(el){if(!el||VOL.fx===false)return;this.pin=Date.now()+900;this.cur='#';this.set(el,1.13,120);
+    setTimeout(()=>this.set(el,1.04,500),380);setTimeout(()=>{this.pin=0},900)}};
+if(typeof HFX!=='undefined'){const h0=HFX.hit;HFX.hit=function(el){const r=h0.apply(this,arguments);if(r)CAM.hit(el);return r}}
+setInterval(()=>CAM.tick(),250);
 GF.init();
 /* ================= end game feel */
 </script><!--/gf--></body>
