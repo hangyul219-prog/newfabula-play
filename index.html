@@ -7496,6 +7496,21 @@ html[data-theme="metaphor"] #modal>.wiz .wrail{background-color:rgba(7,16,18,.96
 /* text colour tags win over the themes' forced dialogue colour (.dlg * {color:… !important}) */
 .dlg :is(.tx-red,.tx-red *):not(#_){color:#ff5a4e!important}.dlg :is(.tx-blue,.tx-blue *):not(#_){color:#5ec8ff!important}.dlg :is(.tx-yellow,.tx-yellow *):not(#_){color:#ffd23f!important}.dlg :is(.tx-green,.tx-green *):not(#_){color:#5be37d!important}.dlg :is(.tx-purple,.tx-purple *):not(#_){color:#b98cff!important}.dlg :is(.tx-pink,.tx-pink *):not(#_){color:#ff86c8!important}.dlg :is(.tx-orange,.tx-orange *):not(#_){color:#ff9d3a!important}.dlg :is(.tx-gray,.tx-gray *):not(#_){color:#9aa0ab!important}
 html[data-theme="octo"] .dlg :is(.tx-red,.tx-red *):not(#_){color:#a3261b!important}html[data-theme="octo"] .dlg :is(.tx-blue,.tx-blue *):not(#_){color:#1f5fa0!important}html[data-theme="octo"] .dlg :is(.tx-yellow,.tx-yellow *):not(#_){color:#9a6a00!important}html[data-theme="octo"] .dlg :is(.tx-green,.tx-green *):not(#_){color:#2f7a3c!important}html[data-theme="octo"] .dlg :is(.tx-purple,.tx-purple *):not(#_){color:#6a3fa8!important}html[data-theme="octo"] .dlg :is(.tx-pink,.tx-pink *):not(#_){color:#b0407a!important}html[data-theme="octo"] .dlg :is(.tx-orange,.tx-orange *):not(#_){color:#b5561a!important}html[data-theme="octo"] .dlg :is(.tx-gray,.tx-gray *):not(#_){color:#6b6660!important}
+/* menu fits any window: Metaphor words scale with the window height, Octo/FF lists scroll inside the screen; phones drop the diagonal */
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_){margin-left:calc(var(--i,0) * min(26px,2.6vh))}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_) small{font-size:min(44px,4.6vh)!important}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_).on small{font-size:min(56px,5.8vh)!important}
+html[data-theme="metaphor"] .gf-menu .ax-head b:not(#_){font-size:min(64px,7vh)}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_) b{font-size:min(12px,1.4vh)!important}
+html[data-theme="metaphor"] .gf-menu .foot{display:none!important}
+html:not([data-theme="metaphor"]) .gf-menu .act-main:not(#_){max-height:calc(100vh - 170px)!important;overflow-y:auto!important}
+html:not([data-theme="metaphor"]) .gf-menu .actx{max-height:96vh}
+@media (max-width:700px){html[data-theme="metaphor"] .gf-menu .actx{transform:none;left:4%!important;width:92vw!important}html[data-theme="metaphor"] .gf-menu .cmd:not(#_){margin-left:0}.gf-menu .gf-hero{display:none}}
+/* 5: the menu's money and hero art sit on a dimmed scene, never over readable HUD text */
+html[data-theme="metaphor"] .gf-menu .gf-dim{background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(0,0,0,.75) 50%,rgba(0,0,0,.7))!important}
+.gf-menu .gf-dim{background:rgba(0,0,0,.72)!important}
+.gf-menu .gf-money{background:rgba(0,0,0,.55);padding:6px 14px}
+.gf-menu .gf-money:not(#_){bottom:auto;top:10%}
 </style><script id="gf-js">/* ================= game feel: the player's window is the game screen (no web chrome) */
 // players (and the GM's "플레이어 화면" window) see the scene full-screen; the old top bar, log drawer and character dock stay in the
 // DOM (hidden) and are reached through a pause menu (Esc), so every existing handler keeps working. fu.gf=false brings the web layout back.
@@ -7503,21 +7518,23 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
   init(){if(!this.on)return;if(localStorage.getItem('fu.whl')===null)LS.set('fu.whl',true);// players' game screen starts in scroll mode (Metaphor command wheel); a choice already made is kept
     document.documentElement.classList.add('gf');showLog=false;renderDrawer();
     this.seen=this.lastChat()?.t||0;setInterval(()=>this.tick(),400);
-    addEventListener('keydown',e=>this.key(e));
+    addEventListener('keydown',e=>this.key(e),true);
     document.addEventListener('click',e=>{const b=e.target.closest('[data-gf]');if(b){e.preventDefault();this.run(b.dataset.gf)}},true)},
   lastChat(){const c=LS.get('fu.chat',[]);return Array.isArray(c)?c[c.length-1]:null},
   busy(){return !!($('#modal')?.children.length||byId('pcpick')||byId('audpop')||$('.tut-box,.tut-menu'))},
   typing(e){const t=e.target;return t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))},
   key(e){if(byId('title')||byId('pcpick'))return;// title screen / hero select own the keyboard
-    if(e.key==='Escape'){if(this.menu){this.close();e.preventDefault();return}
-      if(showLog&&this.typing(e)){showLog=false;renderDrawer();e.preventDefault();return}
+    if(this.menu){e.preventDefault();e.stopImmediatePropagation();// the open menu owns every key: shortcuts must not open panels under it
+      if(e.key==='Escape'){this.close();return}
+      const L=[...this.menu.querySelectorAll('.cmd:not(:disabled)')],i=L.findIndex(x=>x.classList.contains('on'));
+      if(e.key==='ArrowDown'||e.key==='ArrowUp')this.hl(L[(i+(e.key==='ArrowDown'?1:-1)+L.length)%L.length]);
+      else if(e.key==='Enter'||e.key===' ')this.menu.querySelector('.cmd.on')?.click();
+      return}
+    if(e.key==='Escape'){
+      if(showLog){showLog=false;renderDrawer();e.preventDefault();e.stopImmediatePropagation();return}// 6: an open chat folds first, typing or not
       if(this.dock){this.setDock(false);e.preventDefault();return}
       if(!this.busy()&&!this.typing(e)&&!byId('view')?.classList.contains('saying')){this.open();e.preventDefault()}return}
     if(this.typing(e))return;
-    if(this.menu){const L=[...this.menu.querySelectorAll('.cmd:not(:disabled)')],i=L.findIndex(x=>x.classList.contains('on'));
-      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();this.hl(L[(i+(e.key==='ArrowDown'?1:-1)+L.length)%L.length])}
-      if(e.key==='Enter'){e.preventDefault();this.menu.querySelector('.cmd.on')?.click()}
-      return}
     if(this.busy())return;
     if(e.key==='Tab'){e.preventDefault();this.setDock(!this.dock)}
     else if(e.key===' '&&this.actBtn()){e.preventDefault();this.actBtn().click()}
@@ -7548,7 +7565,7 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
   close(){this.menu?.remove();this.menu=null},
   run(k){this.close();if(k!=='resume')SFX.play('tick');({
     resume(){},act:()=>this.actBtn()?.click(),dock:()=>this.setDock(!this.dock),chat:()=>this.chat(),
-    npc:()=>this.click('#topr [data-act="npcclose"]'),pc:()=>this.click('#pcbtn'),audio:()=>{BGM.unlock();audioPop()},
+    npc:()=>this.click('#topr [data-act="npcclose"]'),pc:()=>this.click('#pcbtn'),audio:()=>{BGM.unlock();setTimeout(audioPop,0)},
     net:()=>this.click('#netbtn'),tut:()=>this.click('#tutbtn'),out:()=>this.click('#outbtn'),
     theme:()=>{const s=byId('themesel');if(!s)return;const o=[...s.options],i=o.findIndex(x=>x.value===s.value);s.value=o[(i+1)%o.length].value;s.dispatchEvent(new Event('change',{bubbles:true}));toast('테마 · '+s.selectedOptions[0].textContent)},
     web:()=>{localStorage.setItem('fu.gf','0');location.reload()}}[k]||(()=>{}))()},
@@ -7595,6 +7612,7 @@ function actName(ev){if(VOL.fx===false||tab!=='combat'||!ev?.label)return;const 
   setTimeout(()=>p.classList.add('out'),1700);setTimeout(()=>{p.remove();if(!byId('gf-an'))document.body.classList.remove('gf-an-on')},2100)}
 if(typeof FXP!=='undefined'){const d0=FXP.dice;FXP.dice=function(ev){actName(ev);return d0.apply(this,arguments)}}
 GF.init();
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal .wiz')&&GF.typing(e)){e.preventDefault();e.stopImmediatePropagation();e.target.blur()}},true);
 if(GF.on){const r0=render;render=function(){r0.apply(this,arguments);GF.viewed()}}
 /* ================= end game feel */
 </script><!--/gf--><style id="br-css">/* breathing mesh: the <img> stays as the (invisible) click layer, the canvas beside it shows the figure */

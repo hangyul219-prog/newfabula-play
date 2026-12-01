@@ -106,3 +106,18 @@ html[data-theme="metaphor"] #modal>.wiz .wrail{background-color:rgba(7,16,18,.96
 /* text colour tags win over the themes' forced dialogue colour (.dlg * {color:… !important}) */
 .dlg :is(.tx-red,.tx-red *):not(#_){color:#ff5a4e!important}.dlg :is(.tx-blue,.tx-blue *):not(#_){color:#5ec8ff!important}.dlg :is(.tx-yellow,.tx-yellow *):not(#_){color:#ffd23f!important}.dlg :is(.tx-green,.tx-green *):not(#_){color:#5be37d!important}.dlg :is(.tx-purple,.tx-purple *):not(#_){color:#b98cff!important}.dlg :is(.tx-pink,.tx-pink *):not(#_){color:#ff86c8!important}.dlg :is(.tx-orange,.tx-orange *):not(#_){color:#ff9d3a!important}.dlg :is(.tx-gray,.tx-gray *):not(#_){color:#9aa0ab!important}
 html[data-theme="octo"] .dlg :is(.tx-red,.tx-red *):not(#_){color:#a3261b!important}html[data-theme="octo"] .dlg :is(.tx-blue,.tx-blue *):not(#_){color:#1f5fa0!important}html[data-theme="octo"] .dlg :is(.tx-yellow,.tx-yellow *):not(#_){color:#9a6a00!important}html[data-theme="octo"] .dlg :is(.tx-green,.tx-green *):not(#_){color:#2f7a3c!important}html[data-theme="octo"] .dlg :is(.tx-purple,.tx-purple *):not(#_){color:#6a3fa8!important}html[data-theme="octo"] .dlg :is(.tx-pink,.tx-pink *):not(#_){color:#b0407a!important}html[data-theme="octo"] .dlg :is(.tx-orange,.tx-orange *):not(#_){color:#b5561a!important}html[data-theme="octo"] .dlg :is(.tx-gray,.tx-gray *):not(#_){color:#6b6660!important}
+/* menu fits any window: Metaphor words scale with the window height, Octo/FF lists scroll inside the screen; phones drop the diagonal */
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_){margin-left:calc(var(--i,0) * min(26px,2.6vh))}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_) small{font-size:min(44px,4.6vh)!important}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_).on small{font-size:min(56px,5.8vh)!important}
+html[data-theme="metaphor"] .gf-menu .ax-head b:not(#_){font-size:min(64px,7vh)}
+html[data-theme="metaphor"] .gf-menu .cmd:not(#_) b{font-size:min(12px,1.4vh)!important}
+html[data-theme="metaphor"] .gf-menu .foot{display:none!important}
+html:not([data-theme="metaphor"]) .gf-menu .act-main:not(#_){max-height:calc(100vh - 170px)!important;overflow-y:auto!important}
+html:not([data-theme="metaphor"]) .gf-menu .actx{max-height:96vh}
+@media (max-width:700px){html[data-theme="metaphor"] .gf-menu .actx{transform:none;left:4%!important;width:92vw!important}html[data-theme="metaphor"] .gf-menu .cmd:not(#_){margin-left:0}.gf-menu .gf-hero{display:none}}
+/* 5: the menu's money and hero art sit on a dimmed scene, never over readable HUD text */
+html[data-theme="metaphor"] .gf-menu .gf-dim{background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(0,0,0,.75) 50%,rgba(0,0,0,.7))!important}
+.gf-menu .gf-dim{background:rgba(0,0,0,.72)!important}
+.gf-menu .gf-money{background:rgba(0,0,0,.55);padding:6px 14px}
+.gf-menu .gf-money:not(#_){bottom:auto;top:10%}

@@ -5,21 +5,23 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
   init(){if(!this.on)return;if(localStorage.getItem('fu.whl')===null)LS.set('fu.whl',true);// players' game screen starts in scroll mode (Metaphor command wheel); a choice already made is kept
     document.documentElement.classList.add('gf');showLog=false;renderDrawer();
     this.seen=this.lastChat()?.t||0;setInterval(()=>this.tick(),400);
-    addEventListener('keydown',e=>this.key(e));
+    addEventListener('keydown',e=>this.key(e),true);
     document.addEventListener('click',e=>{const b=e.target.closest('[data-gf]');if(b){e.preventDefault();this.run(b.dataset.gf)}},true)},
   lastChat(){const c=LS.get('fu.chat',[]);return Array.isArray(c)?c[c.length-1]:null},
   busy(){return !!($('#modal')?.children.length||byId('pcpick')||byId('audpop')||$('.tut-box,.tut-menu'))},
   typing(e){const t=e.target;return t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))},
   key(e){if(byId('title')||byId('pcpick'))return;// title screen / hero select own the keyboard
-    if(e.key==='Escape'){if(this.menu){this.close();e.preventDefault();return}
-      if(showLog&&this.typing(e)){showLog=false;renderDrawer();e.preventDefault();return}
+    if(this.menu){e.preventDefault();e.stopImmediatePropagation();// the open menu owns every key: shortcuts must not open panels under it
+      if(e.key==='Escape'){this.close();return}
+      const L=[...this.menu.querySelectorAll('.cmd:not(:disabled)')],i=L.findIndex(x=>x.classList.contains('on'));
+      if(e.key==='ArrowDown'||e.key==='ArrowUp')this.hl(L[(i+(e.key==='ArrowDown'?1:-1)+L.length)%L.length]);
+      else if(e.key==='Enter'||e.key===' ')this.menu.querySelector('.cmd.on')?.click();
+      return}
+    if(e.key==='Escape'){
+      if(showLog){showLog=false;renderDrawer();e.preventDefault();e.stopImmediatePropagation();return}// 6: an open chat folds first, typing or not
       if(this.dock){this.setDock(false);e.preventDefault();return}
       if(!this.busy()&&!this.typing(e)&&!byId('view')?.classList.contains('saying')){this.open();e.preventDefault()}return}
     if(this.typing(e))return;
-    if(this.menu){const L=[...this.menu.querySelectorAll('.cmd:not(:disabled)')],i=L.findIndex(x=>x.classList.contains('on'));
-      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();this.hl(L[(i+(e.key==='ArrowDown'?1:-1)+L.length)%L.length])}
-      if(e.key==='Enter'){e.preventDefault();this.menu.querySelector('.cmd.on')?.click()}
-      return}
     if(this.busy())return;
     if(e.key==='Tab'){e.preventDefault();this.setDock(!this.dock)}
     else if(e.key===' '&&this.actBtn()){e.preventDefault();this.actBtn().click()}
@@ -50,7 +52,7 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
   close(){this.menu?.remove();this.menu=null},
   run(k){this.close();if(k!=='resume')SFX.play('tick');({
     resume(){},act:()=>this.actBtn()?.click(),dock:()=>this.setDock(!this.dock),chat:()=>this.chat(),
-    npc:()=>this.click('#topr [data-act="npcclose"]'),pc:()=>this.click('#pcbtn'),audio:()=>{BGM.unlock();audioPop()},
+    npc:()=>this.click('#topr [data-act="npcclose"]'),pc:()=>this.click('#pcbtn'),audio:()=>{BGM.unlock();setTimeout(audioPop,0)},
     net:()=>this.click('#netbtn'),tut:()=>this.click('#tutbtn'),out:()=>this.click('#outbtn'),
     theme:()=>{const s=byId('themesel');if(!s)return;const o=[...s.options],i=o.findIndex(x=>x.value===s.value);s.value=o[(i+1)%o.length].value;s.dispatchEvent(new Event('change',{bubbles:true}));toast('테마 · '+s.selectedOptions[0].textContent)},
     web:()=>{localStorage.setItem('fu.gf','0');location.reload()}}[k]||(()=>{}))()},
@@ -97,5 +99,6 @@ function actName(ev){if(VOL.fx===false||tab!=='combat'||!ev?.label)return;const 
   setTimeout(()=>p.classList.add('out'),1700);setTimeout(()=>{p.remove();if(!byId('gf-an'))document.body.classList.remove('gf-an-on')},2100)}
 if(typeof FXP!=='undefined'){const d0=FXP.dice;FXP.dice=function(ev){actName(ev);return d0.apply(this,arguments)}}
 GF.init();
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal .wiz')&&GF.typing(e)){e.preventDefault();e.stopImmediatePropagation();e.target.blur()}},true);
 if(GF.on){const r0=render;render=function(){r0.apply(this,arguments);GF.viewed()}}
 /* ================= end game feel */
