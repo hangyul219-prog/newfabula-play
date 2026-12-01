@@ -7589,7 +7589,261 @@ if(typeof FXP!=='undefined'){const d0=FXP.dice;FXP.dice=function(ev){actName(ev)
 GF.init();
 if(GF.on){const r0=render;render=function(){r0.apply(this,arguments);GF.viewed()}}
 /* ================= end game feel */
-</script><!--/gf--></body>
+</script><!--/gf--><style id="br-css">/* breathing mesh: the <img> stays as the (invisible) click layer, the canvas beside it shows the figure */
+.br-img{opacity:0!important;animation:none!important}
+.br-cv{position:absolute;pointer-events:none;max-width:none;max-height:none;margin:0}
+.spr .bob.br-host,#stagein .bre.br-host{animation:none!important}
+</style><script id="br-js">/* ================= breathing: every character picture is drawn on a 16x32 WebGL mesh that breathes ================= */
+// art is uploaded by players, so everything is automatic: the body's alpha box gives feet (h=0) and head top (h=1).
+// feet stay put, the body above the hips lifts on the inhale, the chest widens a hair, head/shoulders follow a little late.
+// at mid-breath (phase 0 and pi) every vertex is at rest, so the picture equals the source exactly.
+// one shared WebGL context renders each figure, then it is copied into a plain 2D canvas next to the <img>;
+// the <img> stays in place (invisible) so clicks, HFX silhouettes and layout keep working.
+const BR={sel:'#units .spr .bob>img,#stagein .slot .bre>img,#tkStage .tk-fig:not(.pt)>img',NX:16,NY:32,
+ gl:null,cv:null,fail:false,L:{},n:0,tex:new Map(),info:new Map(),list:new Map(),raf:0,last:0,at:null,
+ VS:`attribute vec2 p;uniform vec4 R,B;uniform vec2 C;uniform float S,Sh,A,W,K,D;varying vec2 v;
+  void main(){v=p;float bh=max(.05,B.w-B.y),h=clamp((B.w-p.y)/bh,0.,1.3),hp=bh*R.w;vec2 q=R.xy+p*R.zw;
+   float lag=D*smoothstep(.72,.92,h),up=mix(1.,smoothstep(.38,.6,h),D);
+   q.y-=A*hp*up*mix(S,Sh,lag);
+   float cx=R.x+(B.x+B.z)*.5*R.z;q.x+=(q.x-cx)*W*D*S*exp(-pow((h-.6)/.13,2.));
+   q.x+=K*D*h*h*hp;
+   gl_Position=vec4(q.x/C.x*2.-1.,1.-q.y/C.y*2.,0,1);}`,
+ FS:`precision mediump float;varying vec2 v;uniform sampler2D T;void main(){gl_FragColor=texture2D(T,v);}`,
+ rm:matchMedia('(prefers-reduced-motion:reduce)'),
+ offs(){try{const a=JSON.parse(localStorage.getItem('br.off')||'[]');return Array.isArray(a)?a:[]}catch{return[]}},
+ setOff(k,off){if(!k)return;const a=this.offs().filter(x=>x!==k);if(off)a.push(k);try{localStorage.setItem('br.off',JSON.stringify(a))}catch{}this.scan()},
+ isOff(k){return this.offs().includes(k)},
+ key(im){const s=im.closest('.spr');if(s){const k=s.dataset.k||'';return typeof CH!=='undefined'&&CH[k]?'c:'+k:k}
+  const w=im.closest('[data-who]');if(w)return w.dataset.who;return im.closest('.tk-fig')?.dataset.k||im.dataset.img||''},
+ init(){if(this.gl||this.fail)return!!this.gl;try{const cv=document.createElement('canvas'),gl=cv.getContext('webgl',{premultipliedAlpha:true,alpha:true,preserveDrawingBuffer:true,antialias:false});if(!gl)throw 0;
+   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o},pr=gl.createProgram();
+   gl.attachShader(pr,sh(gl.VERTEX_SHADER,this.VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,this.FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw 'link';gl.useProgram(pr);
+   const V=[],I=[],X=this.NX,Y=this.NY;for(let j=0;j<=Y;j++)for(let i=0;i<=X;i++)V.push(i/X,j/Y);
+   for(let j=0;j<Y;j++)for(let i=0;i<X;i++){const a=j*(X+1)+i,b=a+1,c=a+X+1,d=c+1;I.push(a,b,c,b,d,c)}
+   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(V),gl.STATIC_DRAW);
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);this.n=I.length;
+   const pl=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(pl);gl.vertexAttribPointer(pl,2,gl.FLOAT,false,0,0);
+   for(const k of['R','B','C','S','Sh','A','W','K','D','T'])this.L[k]=gl.getUniformLocation(pr,k);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();this.fail=true;this.gl=null;this.off()});
+   Object.assign(this,{gl,cv});return true}catch(e){console.warn('breath: WebGL off',e);this.fail=true;return false}},
+ // alpha box + "has transparency" from a small copy of the picture (cached per source)
+ look(im){const src=im.currentSrc||im.src;let r=this.info.get(src);if(r)return r;r={bad:true};
+  try{const w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,160/Math.max(w,h)),sw=Math.max(1,Math.round(w*k)),sh=Math.max(1,Math.round(h*k));
+   const c=document.createElement('canvas');c.width=sw;c.height=sh;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,sw,sh);const d=g.getImageData(0,0,sw,sh).data;
+   let x0=sw,y0=sh,x1=-1,y1=-1,clear=0;for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){if(d[(y*sw+x)*4+3]>16){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}else clear++}
+   r=x1<0?{bad:true}:{op:clear<sw*sh*.03,b:[x0/sw,y0/sh,(x1+1)/sw,(y1+1)/sh]}}catch{}// unreadable art: left alone
+  this.info.set(src,r);return r},
+ texOf(im){const gl=this.gl,src=im.currentSrc||im.src;let t=this.tex.get(src);if(t)return t;t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  // big uploads are downscaled to what the screen can show (2x the figure's box, at most 2048)
+  let up=im;const m=Math.max(im.naturalWidth,im.naturalHeight);if(m>2048){const k=2048/m,c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);up=c}
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,up);this.tex.set(src,t);if(this.tex.size>48){const[k0,t0]=this.tex.entries().next().value;gl.deleteTexture(t0);this.tex.delete(k0)}return t},
+ // which pictures get a mesh right now
+ scan(){if(this.rm.matches||localStorage.getItem('br.all')==='0'||(typeof VOL!=='undefined'&&VOL.fx===false)){this.off();return}
+  const seen=new Set;for(const im of document.querySelectorAll(this.sel)){if(!im.complete||!im.naturalWidth||im.closest('.spr.flying'))continue;
+   const k=this.key(im);if(this.isOff(k))continue;const inf=this.look(im);if(inf.bad)continue;if(!this.init())return;seen.add(im);
+   let e=this.list.get(im);if(!e){const foe=!!im.closest('.spr.foe'),cv=document.createElement('canvas');cv.className='br-cv';cv.setAttribute('aria-hidden','true');
+     e={im,cv,ctx:cv.getContext('2d'),k,foe,T:(foe?4800:3500)+Math.random()*(foe?1400:1000),ph:Math.random()*6.283,bend:null};this.list.set(im,e)}
+   if(e.cv.previousElementSibling!==im)im.after(e.cv);e.inf=inf;
+   im.classList.add('br-img');im.parentElement.classList.add('br-host');
+   const cs=getComputedStyle(im);e.fit=cs.objectFit;e.pos=cs.objectPosition;e.cv.style.filter=cs.filter==='none'?'':cs.filter;e.tf=cs.transform==='none'?'':cs.transform;e.org=cs.transformOrigin}
+  for(const[im,e]of this.list)if(!seen.has(im))this.drop(e);
+  if(this.list.size&&!this.raf)this.raf=requestAnimationFrame(t=>this.frame(t))},
+ drop(e){e.cv.remove();e.im.classList.remove('br-img');if(e.im.parentElement&&![...e.im.parentElement.children].some(x=>x!==e.im&&x.classList?.contains('br-img')))e.im.parentElement.classList.remove('br-host');this.list.delete(e.im)},
+ off(){for(const e of[...this.list.values()])this.drop(e)},
+ // where the picture's pixels sit inside the <img> box (object-fit / object-position)
+ rect(e,w,h){const im=e.im,nw=im.naturalWidth,nh=im.naturalHeight;let sx=w/nw,sy=h/nh;
+  if(e.fit==='contain'||e.fit==='scale-down'){sx=sy=Math.min(sx,sy);if(e.fit==='scale-down')sx=sy=Math.min(1,sx)}else if(e.fit==='cover')sx=sy=Math.max(sx,sy);else if(e.fit==='none')sx=sy=1;
+  const cw=nw*sx,ch=nh*sy,p=(e.pos||'50% 50%').split(' '),f=(s,free)=>s.endsWith('%')?parseFloat(s)/100*free:parseFloat(s)||free/2;
+  return[f(p[0]||'50%',w-cw),f(p[1]||'50%',h-ch),cw,ch]},
+ hit(im,dir,p){const e=im&&this.list.get(im);if(e)e.bend={t0:performance.now(),dir,amp:.045*Math.min(1.2,Math.max(.4,p||1))}},
+ frame(now){this.raf=0;if(!this.gl||!this.list.size)return;this.raf=requestAnimationFrame(t=>this.frame(t));if(document.hidden||now-this.last<45)return;this.last=now;
+  const gl=this.gl,L=this.L,dpr=Math.min(2,devicePixelRatio||1),tm=this.at??now;
+  for(const e of this.list.values()){const im=e.im;if(!im.isConnected){this.drop(e);continue}
+   const w=im.offsetWidth,h=im.offsetHeight;if(w<4||h<4)continue;
+   const px=Math.round(h*.08),pt=Math.round(h*.05),W=Math.round((w+px*2)*dpr),H=Math.round((h+pt)*dpr);
+   const cv=e.cv,s=cv.style;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+   s.left=im.offsetLeft-px+'px';s.top=im.offsetTop-pt+'px';s.width=w+px*2+'px';s.height=h+pt+'px';
+   if(e.tf){s.transform=e.tf;const o=e.org.split(' ');s.transformOrigin=`${parseFloat(o[0])+px}px ${parseFloat(o[1])+pt}px`}else s.transform='';
+   if(this.cv.width<W||this.cv.height<H){this.cv.width=Math.max(this.cv.width,W);this.cv.height=Math.max(this.cv.height,H)}
+   const still=!!im.closest('.spr.down'),ph=still?0:e.ph+tm/e.T*6.2832,lp=ph-.55*Math.sin(ph)**2;// head phase: same zeros as the body (0, pi), late in between
+   let K=0;if(e.bend){const a=now-e.bend.t0;if(a>1400)e.bend=null;else K=e.bend.dir*e.bend.amp*Math.exp(-a/150)*Math.cos(a/60)}
+   const[rx,ry,rw,rh]=this.rect(e,w,h),D=e.inf.op?0:1;
+   gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+   gl.uniform2f(L.C,W,H);gl.uniform4f(L.R,(rx+px)*dpr,(ry+pt)*dpr,rw*dpr,rh*dpr);gl.uniform4f(L.B,...e.inf.b);
+   gl.uniform1f(L.S,Math.sin(ph));gl.uniform1f(L.Sh,Math.sin(lp));gl.uniform1f(L.A,D?(e.foe?.011:.0075):.004);gl.uniform1f(L.W,e.foe?.012:.008);gl.uniform1f(L.K,K);gl.uniform1f(L.D,D);
+   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texOf(im));gl.uniform1i(L.T,0);gl.drawElements(gl.TRIANGLES,this.n,gl.UNSIGNED_SHORT,0);
+   e.ctx.clearRect(0,0,W,H);e.ctx.drawImage(this.cv,0,this.cv.height-H,W,H,0,0,W,H)}},
+ // for checks: what each figure is doing
+ state(){return[...this.list.values()].map(e=>({k:e.k,mode:e.inf.op?'bob':'deform',foe:e.foe,T:Math.round(e.T)}))}};
+setInterval(()=>BR.scan(),600);BR.rm.addEventListener?.('change',()=>BR.scan());
+// a hit bends the body away from the blow and it springs back (HFX keeps its own translate shake on .body)
+if(typeof HFX!=='undefined'){const h0=HFX.hit;HFX.hit=function(el,u,d){const r=h0.apply(this,arguments);try{if(r)BR.hit(el.querySelector('.bob>img'),(u.pc||u.ally)?-1:1,Math.abs(d)/Math.max(1,u.max||1)*3)}catch{}return r}}
+// Alt+click on a figure: breathing off/on for that character (kept in this browser)
+document.addEventListener('click',e=>{if(!e.altKey)return;const im=e.target.closest?.(BR.sel.split(',').map(s=>s.replace(/>img$/,'')).join(','))?.querySelector('img');if(!im)return;
+ const k=BR.key(im),off=!BR.isOff(k);BR.setOff(k,off);if(typeof toast==='function')toast(off?'이 캐릭터 숨쉬기 끄기':'이 캐릭터 숨쉬기 켜기');e.preventDefault();e.stopPropagation()},true);
+/* ================= end breathing */
+// Fabula pause menu: the player's own character can switch it off where the other per-player options live
+if(typeof GF!=='undefined'&&GF.on){const i0=GF.items,r0=GF.run;
+ GF.items=function(){const a=i0.call(this),id=typeof myPcId==='function'&&myPcId();if(id){const at=a.findIndex(x=>x&&x[0]==='audio');a.splice(at<0?a.length:at,0,['breath',BR.isOff('c:'+id)?'숨쉬기 켜기 · 내 캐릭터':'숨쉬기 끄기 · 내 캐릭터','BREATH'])}return a};
+ GF.run=function(k){if(k!=='breath')return r0.apply(this,arguments);this.close();const c='c:'+myPcId(),off=!BR.isOff(c);BR.setOff(c,off);if(typeof toast==='function')toast(off?'숨쉬기 끄기':'숨쉬기 켜기')}}
+</script><!--/br--><style id="tr-css">/* theme screen transition canvas: over the view, under the event banner / dice / name plate layers */
+#tr-cv{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:117;pointer-events:none}
+</style><script id="tr-js">/* ================= screen transitions (WebGL): the outgoing view is redrawn into a texture, a theme shader carries it out and the new view in ================= */
+// FF: the FF6 battle-entry swirl that breaks into mosaic, then the black opens block by block.
+// Metaphor: the red brush art (--mtc-splash) spreads across, covers, and pulls away.  Octo: ink soaks into the paper, then clears.
+// the snapshot is drawn from what the view is made of (backdrop art + every visible figure picture/canvas), not a screen grab.
+const TR={at:null,gl:null,cv:null,fail:false,L:{},snapT:null,brT:null,brSrc:'',snapAt:0,lastPlay:0,run:null,bg:new Map,DUR:1000,
+ VS:`attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0,1);}`,
+ FS:`precision mediump float;varying vec2 v;uniform sampler2D S,Bt;uniform float t,asp,hasS;uniform int M;uniform vec2 res;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+  float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+1.7;a*=.5;}return s;}
+  vec4 snap(vec2 u){return hasS>.5?vec4(texture2D(S,u).rgb,1.):vec4(0,0,0,1);}
+  void main(){vec2 u=v;
+   if(M==0){
+    if(t<.55){float k=t/.55;vec2 c=u-.5;c.x*=asp;float r=length(c),a=k*k*10.*(1.2-min(r,1.));c=mat2(cos(a),-sin(a),sin(a),cos(a))*c;c.x/=asp;
+     vec2 B=vec2(1.+k*k*38.)/res,q=(floor((c+.5)/B)+.5)*B;vec4 s=snap(clamp(q,0.,1.));gl_FragColor=vec4(s.rgb*(1.-smoothstep(.5,1.,k)),1.);}
+    else{float k=(t-.55)/.45;vec2 id=floor(u*res/24.);gl_FragColor=vec4(0,0,0,1)*step(k,h(id)*.92+.04);}
+    return;}
+   if(M==1){vec2 c=u-.5;c.x*=asp;float r=.14;c=mat2(cos(r),-sin(r),sin(r),cos(r))*c;c.x/=asp;vec2 b=c/vec2(1.45,2.3)+.5;b.x-=.05*t-.02;
+    float jag=(n(vec2(b.y*16.,3.))-.5)*.14+(n(vec2(b.y*60.,9.))-.5)*.04;
+    float f=t<.5?mix(-.2,1.15,1.-pow(1.-t/.5,2.)):2.,g=t<.5?-2.:mix(-.15,1.2,pow((t-.5)/.5,1.5));
+    vec4 br=(b.x>0.&&b.x<1.&&b.y>0.&&b.y<1.)?texture2D(Bt,b):vec4(0);
+    br*=smoothstep(f,f-.015,b.x+jag)*smoothstep(g,g+.015,b.x+jag);
+    vec4 under=t<.5?snap(u):vec4(0);gl_FragColor=br+under*(1.-br.a);return;}
+   vec2 p=u*vec2(asp,1.)*2.4;float fib=(n(u*res*.35)-.5)*.05,N=fbm(p)+fib,N2=fbm(p*1.25+7.3)+fib;vec3 ink=vec3(.11,.08,.05);
+   if(t<.5){float k=t/.5,th=mix(.95,.05,k);float m=smoothstep(th,th+.1,N),ring=smoothstep(th-.05,th,N)*(1.-m);
+    vec3 s=snap(u).rgb;s=mix(s,s*vec3(.78,.68,.55),ring*.8);gl_FragColor=vec4(mix(s,ink,m),1.);}
+   else{float k=(t-.5)/.5,th=mix(.05,.95,k);float m=smoothstep(th,th+.1,N2),ring=smoothstep(th-.06,th,N2)*(1.-m);
+    gl_FragColor=vec4(ink,1.)*m+vec4(.42,.3,.17,1.)*ring*.35;}}`,
+ init(){if(this.gl||this.fail)return!!this.gl;try{const cv=document.createElement('canvas');cv.id='tr-cv';const gl=cv.getContext('webgl',{premultipliedAlpha:true,alpha:true});if(!gl)throw 0;
+   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o},pr=gl.createProgram();
+   gl.attachShader(pr,sh(gl.VERTEX_SHADER,this.VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,this.FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw 'link';gl.useProgram(pr);
+   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);const pl=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(pl);gl.vertexAttribPointer(pl,2,gl.FLOAT,false,0,0);
+   for(const k of['S','Bt','t','asp','hasS','M','res'])this.L[k]=gl.getUniformLocation(pr,k);gl.uniform1i(this.L.S,0);gl.uniform1i(this.L.Bt,1);
+   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();this.fail=true;this.gl=null;cv.remove()});
+   Object.assign(this,{gl,cv});this.snapT=this.mk();this.brT=this.mk();return true}catch(e){console.warn('transition: WebGL off',e);this.fail=true;return false}},
+ mk(){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));return t},
+ th(){return document.documentElement.dataset.theme||'metaphor'},
+ url(s){const m=/url\(["']?(.*?)["']?\)/.exec(s||'');return m?m[1]:''},
+ // backdrop pictures are decoded ahead of time, so the snapshot can be drawn synchronously right before the view changes
+ prep(){const v=byId('view');if(!v)return;const el=this.bgEl();const u=el&&this.url(getComputedStyle(el).backgroundImage);
+  if(u&&!this.bg.has(u)){const im=new Image();im.src=u;this.bg.set(u,im);if(this.bg.size>4)this.bg.delete(this.bg.keys().next().value)}
+  const s=this.url(getComputedStyle(document.documentElement).getPropertyValue('--mtc-splash'));if(s&&!this.bg.has(s)){const im=new Image();im.src=s;this.bg.set(s,im)}},
+ bgEl(){return byId('bgl')||byId('stage')||[...document.querySelectorAll('#view>*,#view>*>*')].filter(e=>e.offsetWidth>300&&getComputedStyle(e).backgroundImage.startsWith('url')).sort((a,b)=>b.offsetWidth*b.offsetHeight-a.offsetWidth*a.offsetHeight)[0]},
+ fit(ctx,src,nw,nh,r,mode,pos){let s=mode==='cover'?Math.max(r.width/nw,r.height/nh):Math.min(r.width/nw,r.height/nh);const w=nw*s,h=nh*s,p=(pos||'50% 50%').split(' ').map(x=>x.endsWith('%')?parseFloat(x)/100:.5);
+  try{ctx.drawImage(src,r.left+(r.width-w)*p[0],r.top+(r.height-h)*(p[1]??.5),w,h)}catch{}},
+ // draw the outgoing view (backdrop + figures) into the snapshot texture
+ snap(){if(VOL.fx===false||!this.init())return;const W=innerWidth,H=innerHeight,k=.5,c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const g=c.getContext('2d');g.scale(k,k);
+  g.fillStyle=getComputedStyle(document.body).backgroundColor||'#000';if(g.fillStyle==='rgba(0, 0, 0, 0)')g.fillStyle='#000';g.fillRect(0,0,W,H);
+  const el=this.bgEl();if(el){const im=this.bg.get(this.url(getComputedStyle(el).backgroundImage));if(im?.complete&&im.naturalWidth)this.fit(g,im,im.naturalWidth,im.naturalHeight,el.getBoundingClientRect(),'cover')}
+  for(const x of document.querySelectorAll('#view img,#view canvas')){const r=x.getBoundingClientRect(),cs=getComputedStyle(x);if(r.width<8||r.height<8||cs.visibility==='hidden'||+cs.opacity===0||r.bottom<0||r.top>H)continue;
+   if(x.tagName==='IMG'){if(x.complete&&x.naturalWidth)this.fit(g,x,x.naturalWidth,x.naturalHeight,r,cs.objectFit==='cover'?'cover':'contain',cs.objectPosition)}else{try{g.drawImage(x,r.left,r.top,r.width,r.height)}catch{}}}
+  const gl=this.gl;gl.bindTexture(gl.TEXTURE_2D,this.snapT);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);this.snapAt=performance.now()}catch{}},
+ play(){if(VOL.fx===false||matchMedia('(prefers-reduced-motion:reduce)').matches)return true;if(!this.init())return false;
+  const th=this.th(),M={ff:0,metaphor:1,octo:2}[th]??1,gl=this.gl,cv=this.cv;
+  if(M===1){const s=this.url(getComputedStyle(document.documentElement).getPropertyValue('--mtc-splash')),im=this.bg.get(s);if(!im?.complete||!im.naturalWidth)return false;
+   if(this.brSrc!==s){gl.bindTexture(gl.TEXTURE_2D,this.brT);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);this.brSrc=s}}
+  const hasS=performance.now()-this.snapAt<400?1:0;
+  document.body.append(cv);cv.className='tr-'+th;this.lastPlay=Date.now();this.info={th,hasS};const t0=performance.now(),id={};this.run=id;SFX.play('scene');
+  const dpr=Math.min(1.5,devicePixelRatio||1),step=now=>{if(this.run!==id)return;const t=this.at??(now-t0)/this.DUR;if(t>=1||!this.gl){this.end();return}
+   const W=Math.round(innerWidth*dpr),H=Math.round(innerHeight*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}gl.viewport(0,0,W,H);
+   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.snapT);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.brT);
+   gl.uniform1f(this.L.t,Math.max(0,t));gl.uniform1f(this.L.asp,W/H);gl.uniform1f(this.L.hasS,hasS);gl.uniform1i(this.L.M,M);gl.uniform2f(this.L.res,W,H);
+   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);requestAnimationFrame(step)};
+  step(t0);setTimeout(()=>{if(this.run===id&&this.at==null)this.end()},this.DUR+600);return true},// fallback end if rAF stalls (hidden tab)
+ end(){this.run=null;this.cv?.remove()}};
+setInterval(()=>TR.prep(),1200);
+if(typeof GF!=='undefined'){const w0=GF.wipe;GF.wipe=function(){if(!TR.play())w0.apply(this,arguments)};
+ // the snapshot must be taken before the view is replaced: catch the render that is about to change the player's screen
+ if(GF.on){const r1=render;render=function(){try{const nx=window.__npcOn?'npc':(typeof PV_TABS!=='undefined'&&PV_TABS.includes(P.view))?P.view:'combat';if(GF.last&&nx!==GF.last&&VOL.fx!==false)TR.snap()}catch{}return r1.apply(this,arguments)}}}
+// battle start: the same theme transition under the BATTLE banner, in every window (skipped when a view change just played it)
+if(typeof FXP!=='undefined'&&FXP.banner){const b0=FXP.banner;FXP.banner=function(ev){if(ev?.ev==='battle-start'&&Date.now()-TR.lastPlay>1500&&!TR.run){TR.snap();TR.play()}return b0.apply(this,arguments)}}
+/* ================= end screen transitions */
+</script><!--/tr--><style id="d3-css">/* 3D dice canvas over the dice banner; the banner's flat dice hide while the solids show the faces */
+#d3-cv{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:122;pointer-events:none}
+.dicefx.d3 .dd .die>svg{visibility:hidden}
+</style><script id="d3-js">/* ================= 3D dice (three.js): the banner's dice tumble as real polyhedra and land on the faces already rolled ================= */
+// presentation only: ev.dice[].r is decided before this runs; every window gets the same ev, and the tumble is seeded from it, so all windows see the same roll.
+// d4/d6/d8/d10/d12/d20 are real solids; each face carries its number as a small decal, the result face ends turned to the viewer, upright.
+const D3={T:null,ld:null,env:null,R:null,scene:null,cam:null,sets:[],raf:0,geo:{},tex:new Map,fail:false,
+ load(){if(this.fail)return Promise.resolve(null);if(!this.ld)this.ld=import('three').then(async T=>{this.T=T;
+   try{const{RoomEnvironment:RE}=await import('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/environments/RoomEnvironment.js');this.RE=RE}catch(e){}return T})
+  .catch(e=>{console.warn('dice3d: three off',e);this.ld=null;return null});return this.ld},
+ rng(ev){let a=0;const s=String(ev.id||ev.t||'')+'|'+(ev.label||'')+'|'+(ev.dice||[]).map(d=>d.d+':'+d.r).join(',');for(let i=0;i<s.length;i++)a=Math.imul(a^s.charCodeAt(i),2654435761)>>>0;
+  return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}},
+ init(){if(this.R)return true;const T=this.T;try{const R=new T.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setClearColor(0,0);
+   R.domElement.id='d3-cv';R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();this.fail=true;this.end(true)});
+   const sc=new T.Scene(),cam=new T.PerspectiveCamera(18,1,10,20000);sc.add(new T.HemisphereLight(0xffffff,0x3a3440,.8));
+   const k=new T.DirectionalLight(0xffffff,1.7);k.position.set(-.5,1,1.3);sc.add(k);const f=new T.DirectionalLight(0xffffff,.45);f.position.set(.7,-.2,1);sc.add(f);
+   if(this.RE){const pm=new T.PMREMGenerator(R);sc.environment=pm.fromScene(new this.RE(),.04).texture;sc.environmentIntensity=.55}
+   Object.assign(this,{R,scene:sc,cam});return true}catch(e){console.warn('dice3d: WebGL off',e);this.fail=true;return false}},
+ // solids: radius ~1; faces found by grouping triangles with the same normal
+ solid(d){if(this.geo[d])return this.geo[d];const T=this.T;let g;
+  if(d===6)g=new T.BoxGeometry(1.3,1.3,1.3);else if(d===8)g=new T.OctahedronGeometry(1.05);else if(d===12)g=new T.DodecahedronGeometry(1);else if(d===4)g=new T.TetrahedronGeometry(1.15);else if(d===20)g=new T.IcosahedronGeometry(1);
+  else if(d===10){const e=.105,c=Math.cos(Math.PI/5),h=e*(1+c)/(1-c),r=[];for(let i=0;i<10;i++){const a=i*Math.PI/5;r.push([Math.cos(a),i%2?-e:e,Math.sin(a)])}
+   const P=[],tri=(a,b,c2)=>{const v=[a,b,c2].map(x=>new T.Vector3(...x)),n=new T.Vector3().subVectors(v[1],v[0]).cross(new T.Vector3().subVectors(v[2],v[0]));if(n.dot(v[0].clone().add(v[1]).add(v[2]))<0)v.reverse();for(const x of v)P.push(x.x,x.y,x.z)};
+   for(let k=0;k<5;k++){const a=r[2*k],b=r[2*k+1],c2=r[(2*k+2)%10],d2=r[(2*k+3)%10];tri([0,h,0],a,b);tri([0,h,0],b,c2);tri([0,-h,0],b,c2);tri([0,-h,0],c2,d2)}
+   g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3))}
+  else return null;
+  g=g.index?g.toNonIndexed():g;g.computeVertexNormals();const p=g.attributes.position,F=[];
+  for(let i=0;i<p.count;i+=3){const a=new T.Vector3().fromBufferAttribute(p,i),b=new T.Vector3().fromBufferAttribute(p,i+1),c2=new T.Vector3().fromBufferAttribute(p,i+2),n=new T.Vector3().subVectors(b,a).cross(new T.Vector3().subVectors(c2,a)).normalize();
+   let f=F.find(x=>x.n.dot(n)>.999);if(!f){f={n,v:[]};F.push(f)}for(const x of[a,b,c2])if(!f.v.some(y=>y.distanceTo(x)<1e-4))f.v.push(x)}
+  for(const f of F){f.c=f.v.reduce((s,x)=>s.add(x),new T.Vector3()).multiplyScalar(1/f.v.length);if(d===10){const ap=f.v.reduce((m,x)=>Math.abs(x.y)>Math.abs(m.y)?x:m);f.c.lerp(ap,.18)}// kite: number sits in the wide part
+   let up=new T.Vector3(0,1,0);if(Math.abs(f.n.y)>.9)up.set(0,0,-Math.sign(f.n.y));if(d===10){up=f.v.reduce((m,x)=>Math.abs(x.y)>Math.abs(m.y)?x:m).clone().sub(f.c)}
+   f.u=up.sub(f.n.clone().multiplyScalar(up.dot(f.n))).normalize();f.r=Math.min(...f.v.map(x=>x.distanceTo(f.c)))}
+  return this.geo[d]={g,F}},
+ look(th){const T=this.T;
+  if(th==='ff')return{body:new T.MeshPhysicalMaterial({color:0x9cd6ff,roughness:.05,metalness:0,transparent:true,opacity:.6,clearcoat:1,clearcoatRoughness:.04,side:T.DoubleSide,depthWrite:false}),
+   num:{color:0xffffff,roughness:.2,metalness:0},font:"700 92px Galmuri11,'Galmuri9',monospace"};
+  if(th==='octo')return{body:new T.MeshStandardMaterial({color:0x8a5630,roughness:.6,metalness:0,map:this.grain()}),num:{color:0xd8ae55,roughness:.3,metalness:1},font:"700 96px 'Palatino Linotype',Georgia,serif"};
+  return{body:new T.MeshStandardMaterial({color:0xf2ead8,roughness:.36,metalness:0}),num:{color:0xa8121b,roughness:.12,metalness:.05},font:"900 96px 'Bodoni Moda','Juana',Georgia,serif"}},
+ grain(){if(this._gr)return this._gr;const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,128,128);
+  for(let i=0;i<40;i++){g.strokeStyle=`rgba(90,60,30,${.08+Math.random()*.16})`;g.lineWidth=.6+Math.random()*1.6;g.beginPath();const y=Math.random()*128;g.moveTo(0,y);g.bezierCurveTo(40,y+Math.random()*10-5,90,y+Math.random()*10-5,128,y);g.stroke()}
+  const t=new this.T.CanvasTexture(c);t.colorSpace=this.T.SRGBColorSpace;return this._gr=t},
+ label(n,font){const k=font+n;let t=this.tex.get(k);if(t)return t;const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#fff';g.font=font;g.textAlign='center';g.textBaseline='middle';
+  const s=String(n);if(s.length>1)g.font=font.replace(/\d+px/,'78px');g.fillText(s,64,68);if(s==='6'||s==='9'){g.fillRect(40,110,48,7)}
+  t=new this.T.CanvasTexture(c);t.colorSpace=this.T.SRGBColorSpace;t.anisotropy=4;this.tex.set(k,t);return t},
+ die(d,look){const T=this.T,S=this.solid(d);if(!S)return null;const m=new T.Mesh(S.g,look.body),sz={4:1,6:1.3,8:1.1,10:1.2,12:1.35,20:1.05}[d]||1;// decal side in face radii: the number stays inside its face
+  S.F.forEach((f,i)=>{const p=new T.Mesh(new T.PlaneGeometry(f.r*sz,f.r*sz),new T.MeshStandardMaterial({...look.num,map:this.label(i+1,look.font),transparent:true,alphaTest:.3,polygonOffset:true,polygonOffsetFactor:-2,depthWrite:false}));
+   const x=new T.Vector3().crossVectors(f.u,f.n);p.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,f.u,f.n));p.position.copy(f.c).addScaledVector(f.n,.004);m.add(p)});
+  m.userData.F=S.F;return m},
+ // the orientation that turns face `i` to the viewer with its number upright (plus a small seeded twist)
+ rest(F,i,V,tw){const T=this.T,f=F[i],U=new T.Vector3(Math.sin(tw),Math.cos(tw),0);U.sub(V.clone().multiplyScalar(U.dot(V))).normalize();
+  const Bs=new T.Matrix4().makeBasis(new T.Vector3().crossVectors(f.u,f.n),f.u,f.n),Bd=new T.Matrix4().makeBasis(new T.Vector3().crossVectors(U,V),U,V);
+  return new T.Quaternion().setFromRotationMatrix(Bd.multiply(Bs.transpose()))},
+ roll(ev,el){if(!this.T||!this.init()||!el)return false;const dice=ev.dice||[];const slots=[...el.querySelectorAll('.dd .die')];if(!dice.length||slots.length!==dice.length)return false;
+  const look=this.look(document.documentElement.dataset.theme||'metaphor'),rnd=this.rng(ev),T=this.T,set={el,dice:[],t0:performance.now(),ev};
+  for(let i=0;i<dice.length;i++){const d=+dice[i].d,r=+dice[i].r,m=this.die(d,look);if(!m||!(r>=1&&r<=m.userData.F.length)){set.dice.forEach(x=>this.scene.remove(x.m));return false}
+   const ax=new T.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).normalize();set.dice.push({m,d,r,slot:slots[i],ax,spin:(5+rnd()*4)*Math.PI*(i%2?-1:1),tw:(rnd()-.5)*.5,dur:(typeof DRduration==='function'?DRduration(i):1100+i*140),dir:i%2?-1:1});this.scene.add(m)}
+  el.classList.add('d3');this.sets.push(set);this.ensure();return true},
+ ensure(){const cv=this.R.domElement;if(!cv.isConnected)document.body.append(cv);if(!this.raf)this.raf=requestAnimationFrame(t=>this.frame(t))},
+ frame(now){this.raf=0;const T=this.T,W=innerWidth,H=innerHeight,cam=this.cam;if(this.R.domElement.width!==Math.round(W*this.R.getPixelRatio())||this.R.domElement.height!==Math.round(H*this.R.getPixelRatio())){this.R.setSize(W,H,false)}
+  cam.aspect=W/H;cam.position.set(0,0,H/2/Math.tan(cam.fov*Math.PI/360));cam.lookAt(0,0,0);cam.updateProjectionMatrix();
+  for(const s of this.sets){const gone=!s.el.isConnected,exit=s.el.classList.contains('dr-exit');if(gone){s.dead=true;continue}
+   for(const x of s.dice){const b=x.slot.getBoundingClientRect();if(b.width<2){x.m.visible=false;continue}x.m.visible=true;
+    const R=b.height*.5,fx=b.left+b.width/2-W/2,fy=H/2-(b.top+b.height*.47),t=Math.min(1,(now-s.t0)/x.dur);
+    // fall in from the upper side, two shrinking hops (same beats as the 2D roll), settle
+    const hop=t<.42?(1-(t/.42)**2)*2.6:t<.61?Math.sin((t-.42)/.19*Math.PI)*.55:t<.78?Math.sin((t-.61)/.17*Math.PI)*.18:0,e=1-(1-t)**3;
+    x.m.position.set(fx-x.dir*R*1.8*(1-e),fy+hop*R,0);const s0=R*(exit?Math.max(0,1-(now-(s.ex||(s.ex=now)))/260):1);x.m.scale.setScalar(Math.max(.001,s0));
+    const V=new T.Vector3().subVectors(cam.position,x.m.position).normalize();if(!x.q||x.t1!==Math.round(fx)+','+Math.round(fy)){x.q=this.rest(x.m.userData.F,x.r-1,V,x.tw);x.t1=Math.round(fx)+','+Math.round(fy)}
+    x.m.quaternion.copy(x.q).multiply(new T.Quaternion().setFromAxisAngle(x.ax,x.spin*(1-(1-(1-t)**2.2))*(t<1?1:0)))}}
+  for(const s of this.sets.filter(s=>s.dead))for(const x of s.dice){this.scene.remove(x.m);x.m.children.forEach(c=>{c.geometry.dispose();c.material.dispose()})}
+  this.sets=this.sets.filter(s=>!s.dead);if(!this.sets.length){this.end();return}
+  this.R.render(this.scene,cam);this.raf=requestAnimationFrame(t=>this.frame(t))},
+ end(){cancelAnimationFrame(this.raf);this.raf=0;this.R?.domElement.remove()},
+ // for checks: the number on the face that looks at the viewer, per die
+ state(){const T=this.T;return this.sets.map(s=>s.dice.map(x=>{const V=new T.Vector3().subVectors(this.cam.position,x.m.position).normalize();let bi=0,bd=-2;
+  x.m.userData.F.forEach((f,i)=>{const dd=f.n.clone().applyQuaternion(x.m.quaternion).dot(V);if(dd>bd){bd=dd;bi=i}});return{d:x.d,r:x.r,face:bi+1,dot:+bd.toFixed(3)}}))}};
+if(typeof DRbanner==='function'){const b0=DRbanner;DRbanner=function(ev,host){const r=b0.apply(this,arguments);
+  try{if(VOL.fx!==false&&!DRreduced()){const el=host?.lastElementChild;if(D3.T)D3.roll(ev,el);else D3.load()}}catch(e){console.warn('dice3d',e)}return r}}
+setTimeout(()=>{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)D3.load()},1500);// fetch three.js early so the first roll already tumbles in 3D
+/* ================= end 3D dice */
+</script><!--/d3--></body>
 </html>
 <!--
 [TRAVEL_PAPER_HANDOFF]

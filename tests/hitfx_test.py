@@ -8,8 +8,8 @@ U=(D.parent/'index.html').as_uri();R=[]
 def ok(lab,c,info=''):R.append(bool(c));print('OK  ' if c else 'FAIL',lab,'' if c else info,flush=True)
 SETUP=r"""()=>{const fig=(col)=>{const c=document.createElement('canvas');c.width=120;c.height=220;const g=c.getContext('2d');g.fillStyle=col;g.beginPath();g.arc(60,36,24,0,7);g.fill();g.fillRect(34,60,52,100);g.fillRect(36,158,18,60);g.fillRect(66,158,18,60);return c.toDataURL()};
  IMG.cache.set('t-h',fig('#3a6ea5'));IMG.cache.set('t-f',fig('#7a2a3a'));T.reset();CH.c1.sprite='t-h';saveC();for(const e of P.combat.enemies)e.img='t-f';saveP();renderCombat();
- // count live GL textures (sprite copies are made and deleted per hit; art textures are cached once)
- const gp=WebGLRenderingContext.prototype,ct=gp.createTexture,dt=gp.deleteTexture;window.__tex=0;gp.createTexture=function(){window.__tex++;return ct.apply(this,arguments)};gp.deleteTexture=function(t){if(t)window.__tex--;return dt.apply(this,arguments)}}"""
+ // count live GL textures of the hit-effect context only (breathing / transition / dice contexts keep their own caches) (sprite copies are made and deleted per hit; art textures are cached once)
+ const gp=WebGLRenderingContext.prototype,ct=gp.createTexture,dt=gp.deleteTexture;window.__tex=0;gp.createTexture=function(){if(this===HFX.gl)window.__tex++;return ct.apply(this,arguments)};gp.deleteTexture=function(t){if(t&&this===HFX.gl)window.__tex--;return dt.apply(this,arguments)}}"""
 HIT="""([k,d,ty,cr])=>{const u=unitOf(k);u.o.hit={t:Date.now(),ty,cr};u.o.hp=Math.max(0,u.o.hp-d);k.startsWith('c:')?saveC():saveP();renderCombat();
  const el=document.querySelector(`#units [data-k="${k}"]`),top=document.querySelector('#arena>.hfx-top'),n=top?.lastElementChild,nb=n?.getBoundingClientRect(),bb=el?.querySelector('.body').getBoundingClientRect();
  return {glh:el?.classList.contains('glh'),hs:document.getElementById('units').classList.contains('hstop'),n:HFX.list.length,cv:!!document.querySelector('#arena>canvas.hfx'),fail:HFX.fail,

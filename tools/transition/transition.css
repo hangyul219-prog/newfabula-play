@@ -1,0 +1,2 @@
+/* theme screen transition canvas: over the view, under the event banner / dice / name plate layers */
+#tr-cv{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:117;pointer-events:none}
