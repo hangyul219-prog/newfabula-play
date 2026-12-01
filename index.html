@@ -4161,7 +4161,7 @@ function moEnd(u){if(!u?.pc||!u.o.mo||u.o.mo.open!==true)return;u.o.mo={...u.o.m
 function roster(){
   const H=pcs().map((c,i)=>{const d=derive(c);return{k:'c:'+c.id,pc:true,o:c,i,name:c.name,lv:c.level,hp:c.hp,max:d.maxHp,mp:c.mp,maxMp:d.maxMp,ip:c.ip,maxIp:d.maxIp,cr:d.crisis,
     img:moImg(c)||c.sprite||c.full||'',face:c.portrait||c.full||c.stand?.[0]?.img||'',flip:!!c.spriteFlip,scale:+c.spriteScale||1,show:true,d}});
-  const A=(P.combat.allies||[]).map((a,i)=>({k:'a:'+a.id,pc:false,ally:true,o:a,i:H.length+i,name:a.name,lv:a.lv||5,hp:a.hp,max:a.maxHp,mp:a.mp||0,maxMp:a.maxMp||0,cr:Math.floor(a.maxHp/2),img:a.img||'',flip:false,scale:1,show:true}));
+  const A=(P.combat.allies||[]).map((a,i)=>({k:'a:'+a.id,pc:false,ally:true,o:a,i:H.length+i,name:a.name,lv:a.lv||5,hp:a.hp,max:a.maxHp,mp:a.mp||0,maxMp:a.maxMp||0,cr:Math.floor(a.maxHp/2),img:a.img||'',flip:false,scale:+a.size||1,show:true}));
   const F=P.combat.enemies.map((e,i)=>({k:'e:'+e.id,pc:false,o:e,i,name:e.name,lv:e.lv,hp:e.hp,max:e.maxHp,mp:e.mp,maxMp:e.maxMp,cr:Math.floor(e.maxHp/2),
     img:e.img||'',flip:!!e.flip,scale:+e.size||1,show:GM||e.reveal}));
   return{H:[...H,...A],F}}
@@ -4345,6 +4345,7 @@ function hudHTML(H){const C=P.combat,nt=nextTurn(),E=C.edge;const pips=n=>`<span
     <div class="bv"><span>${gi('hp')}HP</span><div class="bb hp"><i style="width:${p(u.hp/u.max*100)}%"></i></div><b>${u.hp}<small class="${u.pc?mxCls(u.o,'hp'):''}">/${u.max}</small></b>
     <span>${gi('mp')}MP</span><div class="bb mp"><i style="width:${p(u.mp/u.maxMp*100)}%"></i></div><b>${u.mp}<small class="${u.pc?mxCls(u.o,'mp'):''}">/${u.maxMp}</small></b></div>
     ${sts?`<div class="chs">${sts}</div>`:''}</div></div>`}).join('')}</div>`}
+const TSIZE=[[.7,'소형'],[1,'중형'],[1.35,'대형'],[1.8,'특대형']];// battle token size: hero → spriteScale, foe / ally → size
 function dockHTML(H,F){const u=[...H,...F].find(x=>x.k===SEL);const C=P.combat;const avail=Object.values(CH).filter(c=>!P.party.includes(c.id));
   const panel=u?unitPanel(u):`<div class="ap"><div class="dk-h"><b>대상 선택</b><i>SELECT</i></div><p class="muted" style="margin:0">${GM?'전장의 캐릭터나 하단 상태 띠를 눌러 피해·회복·상태를 처리해요.':'전장의 캐릭터를 눌러 정보를 볼 수 있어요.'}</p>
     ${GM&&!H.length?`<p class="muted">${Object.keys(CH).length?'오른쪽 도구에서 아군을 참가시키세요.':'시트에서 캐릭터를 먼저 만들어 주세요.'}</p>`:''}</div>`;
@@ -4372,7 +4373,8 @@ function unitPanel(u){const o=u.o,k=u.k,acted=P.combat.acted[k];const aff=u.pc?[
     <button class="btn sm red" data-act="dmg" data-k="${k}">피해</button><button class="btn sm teal" data-act="heal" data-k="${k}">회복</button><button class="btn sm" data-act="mp" data-k="${k}" data-s="-1">MP−</button><button class="btn sm" data-act="mp" data-k="${k}" data-s="1">MP＋</button>${u.pc?`<button class="btn sm" data-act="ipfp" data-k="${k}" data-r="ip" data-s="-1">IP−</button><button class="btn sm" data-act="ipfp" data-k="${k}" data-r="ip" data-s="1">IP＋</button><button class="btn sm" data-act="ipfp" data-k="${k}" data-r="fp" data-s="-1" title="이야기에 개입 등 FP 사용">FP−</button><button class="btn sm" data-act="ipfp" data-k="${k}" data-r="fp" data-s="1">FP＋</button>`:''}</div>
   <div class="row">${Object.entries(STATUS).map(([s,[n]])=>`<button class="chip${o.status?.[s]?' on':''}" data-act="st" data-p="${k}" data-k="${s}">${gi(s)}${n}</button>`).join('')}</div>
   ${u.pc?`<div class="row"><span class="muted">버프 (주사위 한 단계↑)</span>${Object.keys(ATTR).map(a=>`<button class="chip${o.buff?.[a]?' on':''}" data-act="buff" data-k="${k}" data-a="${a}">${gi(a)}${AB[a]}</button>`).join('')}</div>`:''}
-  ${GM?`<div class="row lockrow"><span class="muted">다음 턴 금지</span>${LOCKS.map(([a,n])=>`<button class="chip${o.lock?.includes(a)?' on':''}" data-act="lock" data-p="${k}" data-k="${a}">${n}</button>`).join('')}</div>
+  ${GM?`<div class="row"><span class="muted">토큰 크기</span>${TSIZE.map(([v,n])=>`<button class="chip${Math.abs(u.scale-v)<.01?' on':''}" data-act="tsize" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div>
+  <div class="row lockrow"><span class="muted">다음 턴 금지</span>${LOCKS.map(([a,n])=>`<button class="chip${o.lock?.includes(a)?' on':''}" data-act="lock" data-p="${k}" data-k="${a}">${n}</button>`).join('')}</div>
   <div class="row">${u.pc?`<button class="btn x" data-act="leave" data-id="${o.id}">장면에서 빼기</button>`:`<button class="btn sm" data-act="editfoe" data-id="${o.id}">편집</button><button class="btn sm" data-act="dupfoe" data-id="${o.id}">복제</button><button class="btn sm" data-act="reveal" data-id="${o.id}">${o.reveal?'정보 공개 중':'정보 비공개'}</button>${o.villain&&o.up>0?`<button class="btn sm red" data-act="up" data-k="flee" data-id="${o.id}">도주 (UP 1)</button><button class="btn sm" data-act="up" data-k="heal" data-id="${o.id}">회복 (UP 1)</button><button class="btn sm" data-act="up" data-k="trait" data-id="${o.id}">특성 발동 (UP 1)</button>`:''}<button class="btn x" data-act="delfoe" data-id="${o.id}">제거</button>`}</div>`:''}
   ${o.note?`<p class="muted" style="white-space:pre-wrap;margin:6px 0 0">${esc(o.note)}</p>`:''}`
   :`<div class="row">${Object.entries(STATUS).filter(([s])=>o.status?.[s]).map(([s,[n]])=>`<span class="chip on ro">${gi(s)}${n}</span>`).join('')}</div>`}</div>`}
@@ -6485,6 +6487,7 @@ document.addEventListener('click',async ev=>{const dt=ev.target.closest('[data-d
   case'foeimg':{const id=await pickImage(1600);if(id){$('#modal')._foe.img=id;t.textContent='바꾸기 ✓'}break}
   case'dupfoe':{const e=C.enemies.find(x=>x.id===t.dataset.id);const n=JSON.parse(JSON.stringify(e));n.id=uid();n.hp=n.maxHp;n.mp=n.maxMp;n.status={};const m=e.name.match(/^(.*?)(\d+)?$/);let serial=(+m[2]||1)+1;do{n.name=`${m[1].trim()} ${serial++}`}while(C.enemies.some(x=>x.name===n.name));n.guard=false;n.lock=[];delete n.hit;C.enemies.push(n);saveP();renderCombat();break}
   case'delfoe':C.enemies=C.enemies.filter(e=>e.id!==t.dataset.id);SEL=null;saveP();renderCombat();break;
+  case'tsize':{const x=unitOf(t.dataset.k),v=+t.dataset.v;if(!x)break;if(x.pc){x.o.spriteScale=v;saveC()}else{x.o.size=v;saveP()}renderCombat();break}
   case'reveal':{const e=C.enemies.find(x=>x.id===t.dataset.id);e.reveal=!e.reveal;saveP();renderCombat();break}
   // core p.101: flee the scene / recover all statuses + 50 MP / invoke a trait for a reroll
   case'up':{const e=C.enemies.find(x=>x.id===t.dataset.id);if(!e||e.up<1)break;const kd=t.dataset.k;
