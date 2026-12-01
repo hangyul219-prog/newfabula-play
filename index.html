@@ -7488,6 +7488,9 @@ html[data-theme="metaphor"] .gf-menu .cmd:not(#_) small{font-size:44px!important
 html[data-theme="metaphor"] .gf-menu .cmd:not(#_) b{font-size:12px!important;margin-top:-2px}
 html[data-theme="metaphor"] .gf-menu .cmd:not(#_).on small{font-size:56px!important}
 html[data-theme="metaphor"] .gf-menu .foot{transform:rotate(7deg);transform-origin:0 0}
+/* Metaphor: the wizards (인물사전 편집 · 새 인물) had a see-through backdrop, so the archive behind showed through */
+html[data-theme="metaphor"] #modal>.wiz{background:#071012 var(--mtc-bg,none) center/cover no-repeat!important}
+html[data-theme="metaphor"] #modal>.wiz .wrail{background-color:rgba(7,16,18,.96)!important}
 </style><script id="gf-js">/* ================= game feel: the player's window is the game screen (no web chrome) */
 // players (and the GM's "플레이어 화면" window) see the scene full-screen; the old top bar, log drawer and character dock stay in the
 // DOM (hidden) and are reached through a pause menu (Esc), so every existing handler keeps working. fu.gf=false brings the web layout back.
