@@ -4200,7 +4200,8 @@ function syncSprites(H,F){const box=byId('units'),nt=nextTurn(),ac=P.combat.acte
     if(!el){el=document.createElement('div');el.className='spr';el.dataset.k=u.k;el.dataset.sel=u.k;
       el.innerHTML=`<div class="body"><div class="ring"></div><div class="shadow"></div><div class="bob" style="animation-delay:-${(u.k.length*0.37+u.i*1.1)%3.6}s"><img alt="" onload="trimSprite(this)"><div class="sil"></div></div></div><div class="plate"></div>`;box.append(el)}
     const home=place(u,(u.pc||u.ally)?HERO_SLOTS:FOE_SLOTS);el.dataset.homeX=home[0];el.dataset.homeY=home[1];const[x,y]=battlePosition(u,home);const sz=26*u.scale;// every sprite the same height (no depth shrink); a hero's own size comes from the sheet's 전장 크기
-    el.style.left=x+'%';el.style.top=y+'%';el.style.zIndex=Math.round(y*10);el.style.setProperty('--sz',sz.toFixed(2));el.style.setProperty('--sprite-scale',u.scale);
+    const ty=Math.min(Math.max(y,sz+11),97);// a big token's head and name plate stay inside the field
+    el.style.left=x+'%';el.style.top=ty+'%';el.style.zIndex=Math.round(ty*10);el.style.setProperty('--sz',sz.toFixed(2));el.style.setProperty('--sprite-scale',u.scale);
     const cr=u.hp>0&&u.hp<=u.cr,down=u.hp<=0,acted=!!ac[u.k];
     el.className=`spr${auFly(u.o)?' flying':''}${typeof HFX!=='undefined'&&HFX.list.some(e=>e.k===u.k&&!e.dead)?' glh':''} ${u.pc?'pc':'foe'}${u.img?' hasimg':''}${BATTLE_DRAG.active?.k===u.k&&BATTLE_DRAG.active.moved?' battle-dragging':''}${SEL===u.k?' sel':''}${acted?' acted':''}${down?' down':''}${!acted&&!down&&nt===(u.pc?'pc':'npc')?' turn':''}`;
     auArcSpr(el,u);auImmSweep(u);const im=el.querySelector('img');if(u.img&&im.dataset.img!==u.img){if(im.dataset.img){im.classList.remove('mo-pop');void im.offsetWidth;im.classList.add('mo-pop')}im.dataset.img=u.img;hydrate(el)}
@@ -4345,7 +4346,7 @@ function hudHTML(H){const C=P.combat,nt=nextTurn(),E=C.edge;const pips=n=>`<span
     <div class="bv"><span>${gi('hp')}HP</span><div class="bb hp"><i style="width:${p(u.hp/u.max*100)}%"></i></div><b>${u.hp}<small class="${u.pc?mxCls(u.o,'hp'):''}">/${u.max}</small></b>
     <span>${gi('mp')}MP</span><div class="bb mp"><i style="width:${p(u.mp/u.maxMp*100)}%"></i></div><b>${u.mp}<small class="${u.pc?mxCls(u.o,'mp'):''}">/${u.maxMp}</small></b></div>
     ${sts?`<div class="chs">${sts}</div>`:''}</div></div>`}).join('')}</div>`}
-const TSIZE=[[.7,'소형'],[1,'중형'],[1.35,'대형'],[1.8,'특대형']];// battle token size: hero → spriteScale, foe / ally → size
+const TSIZE=[[.7,'소형'],[1,'중형'],[1.35,'대형'],[3,'특대형']];// battle token size: hero → spriteScale, foe / ally → size
 function dockHTML(H,F){const u=[...H,...F].find(x=>x.k===SEL);const C=P.combat;const avail=Object.values(CH).filter(c=>!P.party.includes(c.id));
   const panel=u?unitPanel(u):`<div class="ap"><div class="dk-h"><b>대상 선택</b><i>SELECT</i></div><p class="muted" style="margin:0">${GM?'전장의 캐릭터나 하단 상태 띠를 눌러 피해·회복·상태를 처리해요.':'전장의 캐릭터를 눌러 정보를 볼 수 있어요.'}</p>
     ${GM&&!H.length?`<p class="muted">${Object.keys(CH).length?'오른쪽 도구에서 아군을 참가시키세요.':'시트에서 캐릭터를 먼저 만들어 주세요.'}</p>`:''}</div>`;
