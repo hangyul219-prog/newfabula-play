@@ -706,6 +706,7 @@ html[data-theme="octo"] #stagein .dlg{background:radial-gradient(130% 100%,trans
 .txc{display:inline-flex;align-items:baseline;gap:6px;padding:3px 10px;border:1px solid var(--gl);border-radius:3px;background:rgba(0,0,0,.25);color:inherit;cursor:pointer;font:inherit}.txc small{opacity:.55;font-size:11px}.txc:hover{border-color:var(--gold2)}
 /* 대사 효과 */
 .tx{font-style:normal}.tx-big{font-size:1.32em;font-weight:800;color:var(--gold2)}.tx-small{font-size:.8em;opacity:.72}.tx-red{color:#ff5a4e;text-shadow:0 0 8px rgba(255,60,40,.55)}
+.tx-blue{color:#5ec8ff}.tx-yellow{color:#ffd23f}.tx-green{color:#5be37d}.tx-purple{color:#b98cff}.tx-pink{color:#ff86c8}.tx-orange{color:#ff9d3a}.tx-gray{color:#9aa0ab}
 .tx-shake,.tx-wave{display:inline-block}.tx-shake{animation:txShake .2s linear infinite;animation-delay:calc(var(--i)*-37ms)}.tx-wave{animation:txWave 1.4s ease-in-out infinite;animation-delay:calc(var(--i)*-110ms)}
 @keyframes txShake{0%{translate:1px 0}25%{translate:-1px 1px}50%{translate:1px -1px}75%{translate:-1px 0}100%{translate:1px 1px}}@keyframes txWave{0%,100%{translate:0 0}50%{translate:0 -.24em}}
 html[data-theme="octo"] .dlg .tx-big,html[data-theme="octo"] .txc .tx-big{color:#8b3f32}html[data-theme="octo"] .dlg .tx-red,html[data-theme="octo"] .txc .tx-red{color:#a3261b;text-shadow:none}
@@ -4576,8 +4577,9 @@ document.addEventListener('keydown',ev=>{if(ev.isComposing||ev.keyCode===229||ev
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-spx]');if(!b)return;
  const who=byId('spk')?.value,x=byId('spx');if(!who||!x)return;x.value=b.dataset.spx;LS.set('fu.play.spx.'+who,+b.dataset.spx);b.parentNode.querySelectorAll('.spxi').forEach(e=>e.classList.toggle('on',e===b))});
 // 대사 효과: **강조** !!흔들림!! ~~물결~~ ((속삭임)) ##붉게## — 스탠딩 대사 · GM 연출 공통, 글자별로 감싸 한 글자씩 등장 연출과 함께 동작
-const TXFX=[['**','**','big','강조'],['!!','!!','shake','흔들림'],['~~','~~','wave','물결'],['((','))','small','속삭임'],['##','##','red','붉게']];
-const TXRE=/\*\*(.+?)\*\*|!!(.+?)!!|~~(.+?)~~|\(\((.+?)\)\)|##(.+?)##/gs;
+const TXFX=[['**','**','big','강조'],['!!','!!','shake','흔들림'],['~~','~~','wave','물결'],['((','))','small','속삭임'],['##','##','red','붉게'],['{파랑}','{/}','blue','파랑'],['{노랑}','{/}','yellow','노랑'],['{초록}','{/}','green','초록'],['{보라}','{/}','purple','보라'],['{분홍}','{/}','pink','분홍'],['{주황}','{/}','orange','주황'],['{회색}','{/}','gray','회색']];
+const txEsc=t=>[...t].map(c=>'['+c+']').join('');/* each delimiter char as a one-char class: no escaping needed */
+const TXRE=new RegExp(TXFX.map(([a,b])=>txEsc(a)+'(.+?)'+txEsc(b)).join('|'),'gs');/* one group per TXFX entry, in order */
 function txParse(s){s=String(s??'');const out=[];let m,last=0;TXRE.lastIndex=0;
  while((m=TXRE.exec(s))){for(const c of s.slice(last,m.index))out.push({c,k:''});const g=m.slice(1).findIndex(x=>x!=null);for(const c of m[g+1])out.push({c,k:TXFX[g][2]});last=TXRE.lastIndex}
  for(const c of s.slice(last))out.push({c,k:''});return out}
@@ -7491,6 +7493,9 @@ html[data-theme="metaphor"] .gf-menu .foot{transform:rotate(7deg);transform-orig
 /* Metaphor: the wizards (인물사전 편집 · 새 인물) had a see-through backdrop, so the archive behind showed through */
 html[data-theme="metaphor"] #modal>.wiz{background:#071012 var(--mtc-bg,none) center/cover no-repeat!important}
 html[data-theme="metaphor"] #modal>.wiz .wrail{background-color:rgba(7,16,18,.96)!important}
+/* text colour tags win over the themes' forced dialogue colour (.dlg * {color:… !important}) */
+.dlg :is(.tx-red,.tx-red *):not(#_){color:#ff5a4e!important}.dlg :is(.tx-blue,.tx-blue *):not(#_){color:#5ec8ff!important}.dlg :is(.tx-yellow,.tx-yellow *):not(#_){color:#ffd23f!important}.dlg :is(.tx-green,.tx-green *):not(#_){color:#5be37d!important}.dlg :is(.tx-purple,.tx-purple *):not(#_){color:#b98cff!important}.dlg :is(.tx-pink,.tx-pink *):not(#_){color:#ff86c8!important}.dlg :is(.tx-orange,.tx-orange *):not(#_){color:#ff9d3a!important}.dlg :is(.tx-gray,.tx-gray *):not(#_){color:#9aa0ab!important}
+html[data-theme="octo"] .dlg :is(.tx-red,.tx-red *):not(#_){color:#a3261b!important}html[data-theme="octo"] .dlg :is(.tx-blue,.tx-blue *):not(#_){color:#1f5fa0!important}html[data-theme="octo"] .dlg :is(.tx-yellow,.tx-yellow *):not(#_){color:#9a6a00!important}html[data-theme="octo"] .dlg :is(.tx-green,.tx-green *):not(#_){color:#2f7a3c!important}html[data-theme="octo"] .dlg :is(.tx-purple,.tx-purple *):not(#_){color:#6a3fa8!important}html[data-theme="octo"] .dlg :is(.tx-pink,.tx-pink *):not(#_){color:#b0407a!important}html[data-theme="octo"] .dlg :is(.tx-orange,.tx-orange *):not(#_){color:#b5561a!important}html[data-theme="octo"] .dlg :is(.tx-gray,.tx-gray *):not(#_){color:#6b6660!important}
 </style><script id="gf-js">/* ================= game feel: the player's window is the game screen (no web chrome) */
 // players (and the GM's "플레이어 화면" window) see the scene full-screen; the old top bar, log drawer and character dock stay in the
 // DOM (hidden) and are reached through a pause menu (Esc), so every existing handler keeps working. fu.gf=false brings the web layout back.
