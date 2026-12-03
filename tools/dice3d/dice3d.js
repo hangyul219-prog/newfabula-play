@@ -1,7 +1,7 @@
 /* ================= 3D dice (three.js): the banner's dice tumble as real polyhedra and land on the faces already rolled ================= */
 // presentation only: ev.dice[].r is decided before this runs; every window gets the same ev, and the tumble is seeded from it, so all windows see the same roll.
 // d4/d6/d8/d10/d12/d20 are real solids; each face carries its number as a small decal, the result face ends turned to the viewer, upright.
-const D3={T:null,ld:null,env:null,R:null,scene:null,cam:null,sets:[],raf:0,geo:{},tex:new Map,fail:false,
+const D3={T:null,ld:null,env:null,R:null,scene:null,cam:null,sets:[],raf:0,geo:{},tex:new Map,_look:{},fail:false,
  load(){if(this.fail)return Promise.resolve(null);if(!this.ld)this.ld=import('three').then(async T=>{this.T=T;
    try{const{RoomEnvironment:RE}=await import('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/environments/RoomEnvironment.js');this.RE=RE}catch(e){}return T})
   .catch(e=>{console.warn('dice3d: three off',e);this.ld=null;return null});return this.ld},
@@ -28,11 +28,12 @@ const D3={T:null,ld:null,env:null,R:null,scene:null,cam:null,sets:[],raf:0,geo:{
    let up=new T.Vector3(0,1,0);if(Math.abs(f.n.y)>.9)up.set(0,0,-Math.sign(f.n.y));if(d===10){up=f.v.reduce((m,x)=>Math.abs(x.y)>Math.abs(m.y)?x:m).clone().sub(f.c)}
    f.u=up.sub(f.n.clone().multiplyScalar(up.dot(f.n))).normalize();f.r=Math.min(...f.v.map(x=>x.distanceTo(f.c)))}
   return this.geo[d]={g,F}},
- look(th){const T=this.T;
-  if(th==='ff')return{body:new T.MeshPhysicalMaterial({color:0x9cd6ff,roughness:.05,metalness:0,transparent:true,opacity:.6,clearcoat:1,clearcoatRoughness:.04,side:T.DoubleSide,depthWrite:false}),
+ look(th){if(this._look[th])return this._look[th];const T=this.T;let out;
+  if(th==='ff')out={body:new T.MeshPhysicalMaterial({color:0x9cd6ff,roughness:.05,metalness:0,transparent:true,opacity:.6,clearcoat:1,clearcoatRoughness:.04,side:T.DoubleSide,depthWrite:false}),
    num:{color:0xffffff,roughness:.2,metalness:0},font:"700 92px Galmuri11,'Galmuri9',monospace"};
-  if(th==='octo')return{body:new T.MeshStandardMaterial({color:0x8a5630,roughness:.6,metalness:0,map:this.grain()}),num:{color:0xd8ae55,roughness:.3,metalness:1},font:"700 96px 'Palatino Linotype',Georgia,serif"};
-  return{body:new T.MeshStandardMaterial({color:0xf2ead8,roughness:.36,metalness:0}),num:{color:0xa8121b,roughness:.12,metalness:.05},font:"900 96px 'Bodoni Moda','Juana',Georgia,serif"}},
+  else if(th==='octo')out={body:new T.MeshStandardMaterial({color:0x8a5630,roughness:.6,metalness:0,map:this.grain()}),num:{color:0xd8ae55,roughness:.3,metalness:1},font:"700 96px 'Palatino Linotype',Georgia,serif"};
+  else out={body:new T.MeshStandardMaterial({color:0xf2ead8,roughness:.36,metalness:0}),num:{color:0xa8121b,roughness:.12,metalness:.05},font:"900 96px 'Bodoni Moda','Juana',Georgia,serif"};
+  return this._look[th]=out},
  grain(){if(this._gr)return this._gr;const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,128,128);
   for(let i=0;i<40;i++){g.strokeStyle=`rgba(90,60,30,${.08+Math.random()*.16})`;g.lineWidth=.6+Math.random()*1.6;g.beginPath();const y=Math.random()*128;g.moveTo(0,y);g.bezierCurveTo(40,y+Math.random()*10-5,90,y+Math.random()*10-5,128,y);g.stroke()}
   const t=new this.T.CanvasTexture(c);t.colorSpace=this.T.SRGBColorSpace;return this._gr=t},
@@ -49,7 +50,7 @@ const D3={T:null,ld:null,env:null,R:null,scene:null,cam:null,sets:[],raf:0,geo:{
   return new T.Quaternion().setFromRotationMatrix(Bd.multiply(Bs.transpose()))},
  roll(ev,el){if(!this.T||!this.init()||!el)return false;const dice=ev.dice||[];const slots=[...el.querySelectorAll('.dd .die')];if(!dice.length||slots.length!==dice.length)return false;
   const look=this.look(document.documentElement.dataset.theme||'metaphor'),rnd=this.rng(ev),T=this.T,set={el,dice:[],t0:performance.now(),ev};
-  for(let i=0;i<dice.length;i++){const d=+dice[i].d,r=+dice[i].r,m=this.die(d,look);if(!m||!(r>=1&&r<=m.userData.F.length)){set.dice.forEach(x=>this.scene.remove(x.m));return false}
+  for(let i=0;i<dice.length;i++){const d=+dice[i].d,r=+dice[i].r,m=this.die(d,look);if(!m||!(r>=1&&r<=m.userData.F.length)){if(m)m.children.forEach(c=>{c.geometry.dispose();c.material.dispose()});set.dice.forEach(x=>{this.scene.remove(x.m);x.m.children.forEach(c=>{c.geometry.dispose();c.material.dispose()})});return false}
    const ax=new T.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).normalize();set.dice.push({m,d,r,slot:slots[i],ax,spin:(5+rnd()*4)*Math.PI*(i%2?-1:1),tw:(rnd()-.5)*.5,dur:(typeof DRduration==='function'?DRduration(i):1100+i*140),dir:i%2?-1:1});this.scene.add(m)}
   el.classList.add('d3');this.sets.push(set);this.ensure();return true},
  ensure(){const cv=this.R.domElement;if(!cv.isConnected)document.body.append(cv);if(!this.raf)this.raf=requestAnimationFrame(t=>this.frame(t))},
