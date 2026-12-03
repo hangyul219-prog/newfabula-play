@@ -10,7 +10,7 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
   lastChat(){const c=LS.get('fu.chat',[]);return Array.isArray(c)?c[c.length-1]:null},
   busy(){return !!($('#modal')?.children.length||byId('pcpick')||byId('audpop')||$('.tut-box,.tut-menu'))},
   typing(e){const t=e.target;return t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))},
-  key(e){if(byId('title')||byId('pcpick'))return;// title screen / hero select own the keyboard
+  key(e){if(e.isComposing||e.keyCode===229||byId('title')||byId('pcpick'))return;// title screen / hero select own the keyboard
     if(this.menu){e.preventDefault();e.stopImmediatePropagation();// the open menu owns every key: shortcuts must not open panels under it
       if(e.key==='Escape'){this.close();return}
       const L=[...this.menu.querySelectorAll('.cmd:not(:disabled)')],i=L.findIndex(x=>x.classList.contains('on'));
@@ -18,7 +18,7 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
       else if(e.key==='Enter'||e.key===' ')this.menu.querySelector('.cmd.on')?.click();
       return}
     if(e.key==='Escape'){
-      if(showLog){showLog=false;renderDrawer();e.preventDefault();e.stopImmediatePropagation();return}// 6: an open chat folds first, typing or not
+      if(showLog){if(this.typing(e)&&e.target.id==='chatin'&&e.target.value){e.preventDefault();e.stopImmediatePropagation();e.target.blur();return}showLog=false;renderDrawer();e.preventDefault();e.stopImmediatePropagation();return}// 6: an open chat folds first, unless user is actively typing text in it
       if(this.dock){this.setDock(false);e.preventDefault();return}
       if(!this.busy()&&!this.typing(e)&&!byId('view')?.classList.contains('saying')){this.open();e.preventDefault()}return}
     if(this.typing(e))return;
@@ -99,6 +99,6 @@ function actName(ev){if(VOL.fx===false||tab!=='combat'||!ev?.label)return;const 
   setTimeout(()=>p.classList.add('out'),1700);setTimeout(()=>{p.remove();if(!byId('gf-an'))document.body.classList.remove('gf-an-on')},2100)}
 if(typeof FXP!=='undefined'){const d0=FXP.dice;FXP.dice=function(ev){actName(ev);return d0.apply(this,arguments)}}
 GF.init();
-addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal .wiz')&&GF.typing(e)){e.preventDefault();e.stopImmediatePropagation();e.target.blur()}},true);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&e.keyCode!==229&&e.target.closest?.('#modal')&&GF.typing(e)){e.preventDefault();e.stopImmediatePropagation();e.target.blur()}},true);
 if(GF.on){const r0=render;render=function(){r0.apply(this,arguments);GF.viewed()}}
 /* ================= end game feel */

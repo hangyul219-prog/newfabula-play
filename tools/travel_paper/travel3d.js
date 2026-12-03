@@ -381,6 +381,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
   };
   const editing = () => S.ed.on && S.view === 'over';
   cv.addEventListener('pointerdown', (e) => {
+    kick();
     drag = { x: e.clientX, y: e.clientY, tx: S.cam.tx, tz: S.cam.tz, look: S.cam.look };
     if (editing()) {
       const id = pieceAt(e);
@@ -416,7 +417,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
     if (hit) { let o = hit.object; while (o && !S.hinges.some((h) => h.pin && h.group === o)) o = o.parent; const h = S.hinges.find((x) => x.group === o); if (h) onPick(h.pin); }
   }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', (e) => {
-    e.preventDefault();
+    e.preventDefault(); kick();
     if (editing() && S.ed.sel) { onEdit?.({ type: 'scale', id: S.ed.sel, f: e.deltaY > 0 ? 1 / 1.1 : 1.1 }); return; }   // wheel over a chosen piece: its size
     if (S.view === 'over') S.cam.dist = Math.max(26, Math.min(170, S.cam.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));
   }, { passive: false });
@@ -424,9 +425,22 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
   addEventListener('keydown', onKey);
 
   // ---- loop --------------------------------------------------------------------------------------------------------
-  function resize() { const w = el.clientWidth || 2, h = el.clientHeight || 2; renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h); }
+  let raf = 0, last = performance.now();
+  function frame(now) {
+    raf = 0;
+    if (S.dead || S.manual || !el.isConnected || document.hidden) { last = now; return; }
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+    tick(dt); post.render(S.t);
+    raf = requestAnimationFrame(frame);
+  }
+  function kick() {
+    if (S.dead || raf || S.manual || !el.isConnected || document.hidden) return;
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', kick);
+  function resize() { const w = el.clientWidth || 2, h = el.clientHeight || 2; renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h); kick(); }
   const ro = new ResizeObserver(resize); ro.observe(el); resize();
-  let last = performance.now();
   const _cp = new THREE.Vector3();
   function tick(dt) {
     S.t += dt;
@@ -463,13 +477,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
       if (h.yaw == null) h.yaw = yaw; let d = yaw - h.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); h.yaw += d * Math.min(1, dt * 5); g.rotation.y = h.yaw;
     }
   }
-  function frame(now) {
-    if (S.dead) return; requestAnimationFrame(frame);
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-    if (S.manual || !el.isConnected) { last = now; return; }
-    tick(dt); post.render(S.t);
-  }
-  requestAnimationFrame(frame);
+  kick();
 
   // ---- API ---------------------------------------------------------------------------------------------------------
   const api = {
@@ -483,6 +491,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
       S.data = d;
       if (rebuild) { await build(rise ?? true); setCurve(); placeCar(true); camInit = false; S.cam.free = false; S.cam.tx = S.party.x; S.cam.tz = S.party.z; }
       else { syncObjs(); const prev = S.route?.id; setCurve(); if (S.route?.id !== prev) placeCar(true); }
+      kick();
     },
     get skin() { return S.skin; },
     /** where a speech bubble goes (host pixels): a map point {x,y} (a character token) or 'car'; null when it is
@@ -496,9 +505,9 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
       return x < -40 || x > w + 40 || y < 0 || y > h + 40 ? null : { x, y };
     },
     /** GM placing mode: on/off, the kind a click on the page places (null = only select / move) */
-    edit(on) { S.ed.on = !!on; if (!on) { S.ed.sel = null; S.ed.place = null; } if (on && S.view !== 'over') api.setView('over'); },
-    place(kind) { S.ed.place = kind || null; },
-    select(id) { S.ed.sel = id || null; },
+    edit(on) { S.ed.on = !!on; if (!on) { S.ed.sel = null; S.ed.place = null; } if (on && S.view !== 'over') api.setView('over'); kick(); },
+    place(kind) { S.ed.place = kind || null; kick(); },
+    select(id) { S.ed.sel = id || null; kick(); },
     get selected() { return S.ed.sel; },
     /** the printed art of a kind in the current print set (picker thumbnails) */
     thumb(kind) { const a = artFor(S.skin, S.theme); return (a[kind] || a[ALIAS[kind]])?.img || ''; },
@@ -506,7 +515,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
       if (!SKINS[sk] || sk === S.skin) return; S.skin = sk;
       if (!S.data) return;
       const wait = fold(); await new Promise((r) => setTimeout(r, wait * 1000));
-      await build(true); setCurve(); placeCar(true);
+      await build(true); setCurve(); placeCar(true); kick();
     },
     /** tests: where every piece stands (must not depend on skin or world) */
     layout() { return S.hinges.filter((h) => h.kind).map((h) => [h.kind, +h.group.position.x.toFixed(2), +h.group.position.z.toFixed(2)]); },
@@ -514,13 +523,13 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
       if (!THEMES[th] || th === S.theme) return; S.theme = th;
       if (!S.data) return;
       const wait = fold(); await new Promise((r) => setTimeout(r, wait * 1000));
-      await build(true); setCurve(); placeCar(true);
+      await build(true); setCurve(); placeCar(true); kick();
     },
-    setView(v) { if (!['over', 'third', 'first'].includes(v)) return; S.view = v; S.cam.look = 0; S.cam.free = false; onView?.(v); },
-    replay() { raise(); },
+    setView(v) { if (!['over', 'third', 'first'].includes(v)) return; S.view = v; S.cam.look = 0; S.cam.free = false; onView?.(v); kick(); },
+    replay() { raise(); kick(); },
     /** tests: stop the live loop and advance a fixed clock */
     step(sec, fps = 30) { S.manual = true; for (let i = 0; i < Math.round(sec * fps); i++) tick(1 / fps); post.render(S.t); },
-    dispose() { removeEventListener('keydown', onKey); S.dead = true; ro.disconnect(); renderer.dispose(); renderer.domElement.remove(); },
+    dispose() { cancelAnimationFrame(raf); raf = 0; document.removeEventListener('visibilitychange', kick); removeEventListener('keydown', onKey); S.dead = true; ro.disconnect(); renderer.dispose(); renderer.domElement.remove(); },
     _S: S,
   };
   return api;
