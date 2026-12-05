@@ -2102,7 +2102,7 @@ html[data-theme="octo"] .scenefx{background:#0d0a07;animation:ffscene 2.6s ease 
 .ciprev{display:flex;gap:10px;align-items:flex-start}
 .ciprev .pic{width:110px;aspect-ratio:3/4;background:#1a2a2a center/contain no-repeat;border:1px dashed var(--gl);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mut);cursor:pointer;flex:none}
 .artpick{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
-.artpick img{width:36px;height:46px;object-fit:cover;border:1px solid var(--gl);cursor:pointer}
+.artpick img{width:36px;height:46px;object-fit:cover;border:1px solid var(--gl);cursor:pointer}.artpick img.on{outline:2px solid var(--gold);outline-offset:1px}.artpick{max-height:200px;overflow-y:auto}
 .audio-pop{position:absolute;right:12px;top:64px;z-index:40;width:250px;padding:12px;background:#0b1416;border:2px solid #000;box-shadow:0 0 0 1px var(--gl),6px 6px 0 rgba(0,0,0,.6)}
 .audio-pop label{display:grid;grid-template-columns:70px 1fr 34px;align-items:center;gap:6px;font-size:12px;color:var(--parch2);margin-bottom:6px}
 .audio-pop input[type=range]{width:100%;accent-color:var(--crim)}
@@ -4795,8 +4795,17 @@ document.addEventListener('click',e=>{const p=byId('audpop');if(p&&!p.contains(e
 
 /* ================= GM console ================= */
 const GMS=Object.assign({sceneTo:{combat:true,stage:true},sceneFx:true,q:'',src:'',lv:'',open:''},LS.get('fu.gm.ui',{}));
-const saveGMS=()=>LS.set('fu.gm.ui',{sceneTo:GMS.sceneTo,sceneFx:GMS.sceneFx,src:GMS.src});
+const saveGMS=()=>LS.set('fu.gm.ui',{sceneTo:GMS.sceneTo,sceneFx:GMS.sceneFx,src:GMS.src,ciWho:GMS.ciWho||''});
 const CI={img:'',side:'ally',title:'',line:'',dur:4};
+// 컷인 이미지: 모든 인물의 그림을 한꺼번에 띄우면 GM 화면이 버벅여서, 고른 한 명의 그림만 보여 줘요
+function ciWhoList(){const L=[];for(const c of pcs())L.push({k:'pc:'+c.id,g:'아군',n:c.name||'(이름 없음)'});
+  for(const n of P.npcs)if((n.imgs||[]).some(x=>x.img)||n.face)L.push({k:'npc:'+n.id,g:'NPC',n:n.name||'(이름 없음)'});
+  for(const e of P.combat.enemies)if(e.img)L.push({k:'en:'+e.id,g:'적',n:e.name||'(이름 없음)'});return L}
+function ciImgsOf(k){const [t,id]=String(k||'').split(/:(.*)/),out=[],add=x=>{if(x&&!out.includes(x))out.push(x)};
+  if(t==='pc'){const c=CH[id];if(c){for(const x of [c.cutin,c.full,...(c.stand||[]).map(s=>s.img),c.sprite,c.portrait,...Object.values(c.motions||{})])add(x)}}
+  else if(t==='npc'){const n=P.npcs.find(x=>x.id===id);if(n){for(const x of n.imgs||[])add(x.img);add(n.face)}}
+  else if(t==='en'){const e=P.combat.enemies.find(x=>x.id===id);if(e)add(e.img)}
+  return out}
 function artChoices(){const out=[];for(const c of pcs()){for(const id of [c.cutin,c.full,c.sprite,c.portrait,...(c.stand||[]).map(s=>s.img)])if(id&&!out.includes(id))out.push(id)}
   for(const n of P.npcs)for(const x of n.imgs||[])if(x.img&&!out.includes(x.img))out.push(x.img);for(const e of P.combat.enemies)if(e.img&&!out.includes(e.img))out.push(e.img);return out}
 function renderGM(){if(!GM){tab='combat';return render()}
@@ -4850,7 +4859,10 @@ function renderGM(){if(!GM){tab='combat';return render()}
    <div class="ciprev"><div class="pic" data-g="ciImg"${CI.img?` data-img="${CI.img}"`:''}>${CI.img?'':'이미지<br>올리기'}</div>
     <div style="flex:1;display:grid;gap:6px"><input class="in" id="ciTitle" maxlength="24" placeholder="제목 (예: 각오해라!)" value="${esc(CI.title)}"><input class="in" id="ciLine" maxlength="100" placeholder="대사 (선택)" value="${esc(CI.line)}">
      <div class="row" style="margin:0"><select class="sel" id="ciSide" style="width:auto"><option value="ally"${CI.side==='ally'?' selected':''}>아군 (왼쪽에서)</option><option value="foe"${CI.side==='foe'?' selected':''}>적 (오른쪽에서)</option></select><span class="muted">시간</span><input class="in" id="ciDur" type="number" min="2" max="10" value="${CI.dur}" style="max-width:60px"><span class="muted">초</span></div></div></div>
-   <button class="btn" data-g="ciClear">컷인 이미지 지우기</button><div class="artpick">${artChoices().map(id=>`<img data-img="${id}" data-g="ciPick" data-id="${id}" alt="">`).join('')}</div>
+   ${(()=>{const W=ciWhoList();if(GMS.ciWho&&!W.some(w=>w.k===GMS.ciWho))GMS.ciWho='';const im=GMS.ciWho?ciImgsOf(GMS.ciWho):[];
+    return`<div class="row" style="margin-top:8px"><select class="sel" id="ciWho" style="flex:1;width:auto"><option value="">인물 고르기 (PC · NPC · 적)</option>${['아군','NPC','적'].map(g=>{const o=W.filter(w=>w.g===g);return o.length?`<optgroup label="${g}">${o.map(w=>`<option value="${esc(w.k)}"${GMS.ciWho===w.k?' selected':''}>${esc(w.n)}</option>`).join('')}</optgroup>`:''}).join('')}</select>
+     <button class="btn" data-g="ciImg"><i class="gi" data-ic="plus"></i> 이미지 올리기</button><button class="btn" data-g="ciClear">이미지 지우기</button></div>
+    ${GMS.ciWho?(im.length?`<div class="artpick">${im.map(id=>`<img data-img="${id}" data-g="ciPick" data-id="${id}" class="${CI.img===id?'on':''}" alt="" loading="lazy">`).join('')}</div>`:'<p class="muted" style="margin:6px 0 0">이 인물에게 등록된 그림이 없어요.</p>'):'<p class="muted" style="margin:6px 0 0">인물을 고르면 그 인물의 그림만 보여요. 없는 그림은 「이미지 올리기」로 바로 써요.</p>'}`})()}
    <div class="row" style="margin-top:8px"><button class="btn sm" data-g="ciPrev">미리보기 (나만)</button><button class="btn sm red" data-g="ciSend"${CI.img||CI.title?'':' disabled'}><i class="gi" data-ic="cutin"></i> 모두에게 띄우기</button></div></section>
   </div>`;
   hydrate($('#view'))}
@@ -4934,7 +4946,8 @@ document.addEventListener('change',ev=>{const t=ev.target;
   if(t.dataset.g2==='loop'){BGM.set(b=>{if(b.cur){b.cur.pos=BGM.el.currentTime;b.cur.at=Date.now()+(NET.skew||0);b.cur.loop=t.checked}});return}
   if(t.id==='bsrc'){GMS.src=t.value;saveGMS();renderGM();return}
   if(t.id==='blv'){GMS.lv=t.value;renderGM();return}
-  if(t.id==='ciSide'||t.id==='ciDur'){readCI();return}});
+  if(t.id==='ciSide'||t.id==='ciDur'){readCI();return}
+  if(t.id==='ciWho'){readCI();GMS.ciWho=t.value;saveGMS();const im=ciImgsOf(t.value);if(im.length&&!im.includes(CI.img))CI.img=im[0];if(t.value.startsWith('pc:'))CI.side='ally';else if(t.value.startsWith('en:'))CI.side='foe';renderGM();return}});
 document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='gmMemo'){LS.set('fu.gm.memo',t.value);return}
   if(t.id==='bq'){GMS.q=t.value;clearTimeout(GMS._t);GMS._t=setTimeout(()=>{const pos=t.selectionStart;renderGM();const n=byId('bq');n.focus();n.setSelectionRange(pos,pos)},250);return}
@@ -7539,7 +7552,8 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
   lastChat(){const c=LS.get('fu.chat',[]);return Array.isArray(c)?c[c.length-1]:null},
   busy(){return !!($('#modal')?.children.length||byId('pcpick')||byId('audpop')||$('.tut-box,.tut-menu'))},
   typing(e){const t=e.target;return t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))},
-  key(e){if(e.isComposing||e.keyCode===229||byId('title')||byId('pcpick'))return;// title screen / hero select own the keyboard
+  key(e){if(e.key==='Escape'&&showLog&&e.target?.id==='chatin'&&!byId('title')&&!byId('pcpick')){this.chatEsc(e);return}// Esc from the chat box works even mid-composition (Korean IME)
+    if(e.isComposing||e.keyCode===229||byId('title')||byId('pcpick'))return;// title screen / hero select own the keyboard
     if(this.menu){e.preventDefault();e.stopImmediatePropagation();// the open menu owns every key: shortcuts must not open panels under it
       if(e.key==='Escape'){this.close();return}
       const L=[...this.menu.querySelectorAll('.cmd:not(:disabled)')],i=L.findIndex(x=>x.classList.contains('on'));
@@ -7547,7 +7561,7 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
       else if(e.key==='Enter'||e.key===' ')this.menu.querySelector('.cmd.on')?.click();
       return}
     if(e.key==='Escape'){
-      if(showLog){if(this.typing(e)&&e.target.id==='chatin'&&e.target.value){e.preventDefault();e.stopImmediatePropagation();e.target.blur();return}showLog=false;renderDrawer();e.preventDefault();e.stopImmediatePropagation();return}// 6: an open chat folds first, unless user is actively typing text in it
+      if(showLog){this.chatEsc(e);return}// 잡담이 열려 있으면 Esc 한 번에 잡담을 접고 메뉴를 띄워요(쓰던 글은 다시 열 때 복원)
       if(this.dock){this.setDock(false);e.preventDefault();return}
       if(!this.busy()&&!this.typing(e)&&!byId('view')?.classList.contains('saying')){this.open();e.preventDefault()}return}
     if(this.typing(e))return;
@@ -7557,7 +7571,11 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
     else if(e.key==='Enter'&&tab!=='stage'){e.preventDefault();this.chat()}},
   actBtn(){const b=$('#dock [data-g="act"]');return b&&!b.disabled&&b.classList.contains('pulse')?b:null},
   setDock(v){this.dock=v;document.documentElement.classList.toggle('gf-dock',v)},
-  chat(){showLog=true;dtab='chat';renderDrawer();setTimeout(()=>byId('chatin')?.focus(),0)},
+  chat(){showLog=true;dtab='chat';renderDrawer();setTimeout(()=>{const c=byId('chatin');if(!c)return;if(window.__chatDraft&&!c.value)c.value=window.__chatDraft;window.__chatDraft='';c.focus()},0)},
+  // Esc with the chat open: keep the draft, fold the chat, and open the pause menu in the same press (the menu never sits over an open chat)
+  chatEsc(e){e.preventDefault();e.stopImmediatePropagation();const c=byId('chatin');
+    if(c){if(document.activeElement===c)c.blur();if(c.value)window.__chatDraft=c.value}// blur first: it commits a half-typed Hangul syllable into the draft
+    showLog=false;LS.set('fu.play.log',false);renderDrawer();if(!this.busy())this.open()},
   click(sel){const b=$(sel);if(b)b.click();else toast('지금은 쓸 수 없어요',1)},
   items(){const pc=CH[myPcId()];return[
     ['resume','계속하기','RESUME'],

@@ -10,7 +10,8 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
   lastChat(){const c=LS.get('fu.chat',[]);return Array.isArray(c)?c[c.length-1]:null},
   busy(){return !!($('#modal')?.children.length||byId('pcpick')||byId('audpop')||$('.tut-box,.tut-menu'))},
   typing(e){const t=e.target;return t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))},
-  key(e){if(e.isComposing||e.keyCode===229||byId('title')||byId('pcpick'))return;// title screen / hero select own the keyboard
+  key(e){if(e.key==='Escape'&&showLog&&e.target?.id==='chatin'&&!byId('title')&&!byId('pcpick')){this.chatEsc(e);return}// Esc from the chat box works even mid-composition (Korean IME)
+    if(e.isComposing||e.keyCode===229||byId('title')||byId('pcpick'))return;// title screen / hero select own the keyboard
     if(this.menu){e.preventDefault();e.stopImmediatePropagation();// the open menu owns every key: shortcuts must not open panels under it
       if(e.key==='Escape'){this.close();return}
       const L=[...this.menu.querySelectorAll('.cmd:not(:disabled)')],i=L.findIndex(x=>x.classList.contains('on'));
@@ -18,7 +19,7 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
       else if(e.key==='Enter'||e.key===' ')this.menu.querySelector('.cmd.on')?.click();
       return}
     if(e.key==='Escape'){
-      if(showLog){if(this.typing(e)&&e.target.id==='chatin'&&e.target.value){e.preventDefault();e.stopImmediatePropagation();e.target.blur();return}showLog=false;renderDrawer();e.preventDefault();e.stopImmediatePropagation();return}// 6: an open chat folds first, unless user is actively typing text in it
+      if(showLog){this.chatEsc(e);return}// 잡담이 열려 있으면 Esc 한 번에 잡담을 접고 메뉴를 띄워요(쓰던 글은 다시 열 때 복원)
       if(this.dock){this.setDock(false);e.preventDefault();return}
       if(!this.busy()&&!this.typing(e)&&!byId('view')?.classList.contains('saying')){this.open();e.preventDefault()}return}
     if(this.typing(e))return;
@@ -28,7 +29,11 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
     else if(e.key==='Enter'&&tab!=='stage'){e.preventDefault();this.chat()}},
   actBtn(){const b=$('#dock [data-g="act"]');return b&&!b.disabled&&b.classList.contains('pulse')?b:null},
   setDock(v){this.dock=v;document.documentElement.classList.toggle('gf-dock',v)},
-  chat(){showLog=true;dtab='chat';renderDrawer();setTimeout(()=>byId('chatin')?.focus(),0)},
+  chat(){showLog=true;dtab='chat';renderDrawer();setTimeout(()=>{const c=byId('chatin');if(!c)return;if(window.__chatDraft&&!c.value)c.value=window.__chatDraft;window.__chatDraft='';c.focus()},0)},
+  // Esc with the chat open: keep the draft, fold the chat, and open the pause menu in the same press (the menu never sits over an open chat)
+  chatEsc(e){e.preventDefault();e.stopImmediatePropagation();const c=byId('chatin');
+    if(c){if(document.activeElement===c)c.blur();if(c.value)window.__chatDraft=c.value}// blur first: it commits a half-typed Hangul syllable into the draft
+    showLog=false;LS.set('fu.play.log',false);renderDrawer();if(!this.busy())this.open()},
   click(sel){const b=$(sel);if(b)b.click();else toast('지금은 쓸 수 없어요',1)},
   items(){const pc=CH[myPcId()];return[
     ['resume','계속하기','RESUME'],
