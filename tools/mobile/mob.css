@@ -1,0 +1,41 @@
+html.mob{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html.mob body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+/* keyboard-only hints make no sense on a phone */
+html.mob .gf-keys,html.mob #gf-act small{display:none}
+html.mob #sctl:before{content:"대사 버튼(TALK)으로 입력"}
+/* touch buttons for the player's game screen */
+#mob-hud{display:none}
+html.mob.gf #mob-hud{display:flex;position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:58;flex-direction:column;gap:8px}
+html.mob.gf #mob-hud.off{display:none}
+/* combat: the party bands own the right edge (FF/Octopath) and the bottom (Metaphor), so the buttons sit in the free strip of the top bar */
+html.mob.gf #mob-hud[data-tab=combat],html.mob.gf #mob-hud[data-tab=map]{top:10px;right:190px;transform:none;flex-direction:row}
+/* the party panel stays closable: only its own button is left */
+html.mob.gf.gf-dock #mob-hud [data-mob]{display:none}
+html.mob[data-theme=metaphor] #gf-act{bottom:26%}
+html.mob #mob-hud .tbtn{min-width:74px;min-height:52px;padding:4px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+html.mob #mob-hud .tbtn b{font-size:15px;letter-spacing:.06em}
+html.mob #mob-hud .tbtn small{font-size:11px;opacity:.75}
+html.mob #mob-hud:not([data-tab=stage]) [data-mob=say]{display:none}
+/* soft keyboard up: input rows ride on top of it, the rest of the scene stays where it is */
+/* the log must read over any background art: a dark backing on phones, full width and solid while typing */
+/* phones: the chat opens as a full-screen cover (solid, so the lines read over any art); with the keyboard up it ends right above it */
+html.mob.gf #drawer:not(.hide){top:0!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;background:rgba(6,7,10,.95)!important;z-index:72;padding:0 4%}
+html.mob.mob-kb #drawer:not(.hide){bottom:var(--kb)!important}
+html.mob.mob-log #mob-hud,html.mob.mob-log #gf-feed,html.mob.mob-log #gf-act{display:none!important}
+/* phones: the line row is just speaker · text · send (expression / emotion / effect pickers stay on PC; their last choice still applies) */
+html.mob #sctl>.say .spxg,html.mob #sctl>.say #spxw,html.mob #sctl>.say #emow,html.mob #sctl>.say .txhint{display:none!important}
+html.mob #view.saying #sctl>.say{flex-wrap:nowrap;align-items:center;gap:8px}
+/* keyboard up: that row sits on the keyboard, the current line's dialogue box right above it — nothing else between */
+html.mob.mob-kb #sctl>.say{position:fixed!important;left:0!important;width:100%!important;top:auto!important;bottom:var(--kb)!important;z-index:70}
+html.mob #view.saying #sctl>.say #line{flex:1 1 0;min-width:0;width:auto!important}
+html.mob.mob-kb #sctl>:not(.say),html.mob.mob-kb #sctl:before{visibility:hidden}
+html.mob.mob-kb #gf-feed{bottom:calc(var(--kb) + 8px)}
+html.mob.mob-kb #mob-hud,html.mob.mob-kb #gf-act{display:none}
+/* quick chat chips above the chat input */
+.mob-qc{display:none}
+html.mob .mob-qc{display:flex;gap:6px;overflow-x:auto;padding:4px 0 6px;scrollbar-width:none}
+html.mob .mob-qc::-webkit-scrollbar{display:none}
+html.mob .mob-qc button{flex:none;min-height:36px;padding:2px 12px;border-radius:18px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:14px;white-space:nowrap}
+html.mob .mob-qc button.add{opacity:.7;border-style:dashed}
+html.mob button,html.mob select,html.mob input{touch-action:manipulation}
+html.mob #chatin,html.mob #line{font-size:16px;min-height:40px}
