@@ -3487,7 +3487,7 @@ const RN={"cls":{"비전술사":"아르카니스트","키메라술사":"키메�
 const RN_ENG=/\s*\((?![^()]*[가-힣])[^()]*[a-z][^()]*\)/g;
 function rnSkill(cls,n){n=String(n||'');return RN.skill[cls]?.[n]||n.replace(RN_ENG,'').trim()}
 const rnSig=(w,k)=>k==='main'||k==='off'?`${w.a1}|${w.a2}|${+w.acc||0}|${+w.dmg||0}|${w.type}`:k==='armor'?`${w.base}|${+w.def||0}|${+w.mdef||0}|${+w.init||0}`:k==='shield'?`${+w.def||0}|${+w.mdef||0}`:'';
-function rnGear(c){// 장비 기록을 새 목록과 맞춘다 — 목록에서 왔는데 새 룰북에 없는 장비는 비운다
+function rnGear(c){// 장비 기록을 새 목록과 맞춘다 — 이 툴의 목록에 없는 장비(다른 버전의 툴에서 온 것)는 그대로 둔다
  const e=c.equip||{},W=['main','off'];
  for(const k of ['main','off','armor','shield','acc']){const w=e[k];if(!w||!w.name)continue;
   if(!w.gid&&RN.nameId?.[w.name])w.gid=RN.nameId[w.name];// gid 없이 저장된 옛 목록 장비
@@ -3495,25 +3495,23 @@ function rnGear(c){// 장비 기록을 새 목록과 맞춘다 — 목록에서 
   // 이름·수치가 예전 목록 그대로인 장비만 새 데이터로 바꾼다. 플레이어가 고쳐 쓴 장비는 수치를 건드리지 않는다
   const oid=w.gid,oldN=String(oid).split('|').slice(2).join('|'),nid=RN.gear[oid]||oid,r=GEAR_CATALOG.find(x=>x.id===nid),sg=RN.gearSig[oid];
   const pristine=w.name===oldN&&(!sg||sg===rnSig(w,k));w.gid=nid;
-  if(!r){if(pristine)e[k]=k==='shield'?{name:'',def:0,mdef:0}:{name:''};continue}// 새 룰북에 없는 목록 장비는 비운다
+  if(!r)continue;// 이 툴의 목록에 없는 장비는 건드리지 않는다
   if(!pristine){if(w.name===oldN)w.name=r.n;continue}
   if(W.includes(k))Object.assign(w,{gid:r.id,custom:!!r.custom,sp:r.rare?r.sp:'',name:r.n,cat:r.cat,a1:r.a1,a2:r.a2,acc:r.acc,dmg:r.dmg,type:r.type,range:r.range,hand:r.hand,mil:r.mil});
   else if(k==='armor')Object.assign(w,{gid:r.id,sp:r.sp||'',name:r.n,base:r.base,def:r.def,mdef:r.mdef,init:r.init,martial:r.mil});
   else if(k==='shield')Object.assign(w,{gid:r.id,name:r.n,def:r.def,mdef:r.mdef,sp:r.sp||''});
   else Object.assign(w,{gid:r.id,name:r.n,note:r.sp})}
- const v=c.vehicle;if(v&&typeof v==='object'){const ok=id=>id&&GEAR_CATALOG.some(x=>x.id===id&&x.kind==='modules');const m=id=>RN.gear[id]||id;
-  v.frame=RN.frame[v.frame]||v.frame;v.hands=(v.hands||[]).map(id=>ok(m(id))?m(id):'');v.armor=ok(m(v.armor))?m(v.armor):'';v.support=(v.support||[]).map(m).filter(ok)}}
+ const v=c.vehicle;if(v&&typeof v==='object'){const m=id=>RN.gear[id]||id;
+  v.frame=RN.frame[v.frame]||v.frame;v.hands=(v.hands||[]).map(id=>id?m(id):'');v.armor=v.armor?m(v.armor):'';v.support=(v.support||[]).filter(Boolean).map(m)}}
 function migrateChar(c){if(!c||typeof c!=='object')return c;normalizeChar(c);
- const heroes=typeof RULES!=='undefined'?RULES.heroics:[];
  (c.classes||[]).forEach(k=>{k.name=RN.cls[k.name]||clsRn(k.name);if(k.custom)return;const d=typeof CLASS!=='undefined'&&CLASS[k.name];if(!d)return;
   if(d.bonus==='hp|mp'&&!k.pick&&RN.oldBonus[k.name])k.pick=RN.oldBonus[k.name];
-  k.skills=(k.skills||[]).filter(s=>{const n=rnSkill(k.name,s.n),def=d.skills.find(x=>x.n===n);if(!def)return false;s.n=n;s.max=def.max;s.d=def.d;s.sl=Math.min(+s.sl||0,def.max);return true})});
+  k.skills=(k.skills||[]).filter(s=>{const n=rnSkill(k.name,s.n),def=d.skills.find(x=>x.n===n);if(!def)return true;s.n=n;s.max=def.max;s.d=def.d;s.sl=Math.min(+s.sl||0,def.max);return true})});
  (c.spells||[]).forEach(s=>{if(s.cls)s.cls=RN.cls[s.cls]||clsRn(s.cls);const lst=s.cls&&RULES.spells?.[s.cls];const r=lst&&lst.find(x=>x.n===s.n);if(r){s.tg=r.tg;s.du=r.du;s.d=r.d}});
- c.spells=(c.spells||[]).filter(s=>!(s.cls&&RULES.spells?.[s.cls]&&!RULES.spells[s.cls].some(x=>x.n===s.n)));
- c.heroics=(c.heroics||[]).map(h=>({...h,n:RN.heroic[h.n]||h.n})).filter(h=>h.custom||heroes.some(x=>x.n===h.n));
- if(c.quirk){c.quirk=RN.quirk[c.quirk]||c.quirk;if(!(RULES.quirks||[]).some(q=>q.key===c.quirk))c.quirk=''}
- const pk={};for(const [k,v] of Object.entries(c.picks||{})){const nk=Object.values(RN.skill).map(m=>m[k]).find(Boolean)||String(k).replace(RN_ENG,'').trim();if(!CHOICE_SK[nk])continue;
-  const names=choiceList(nk).map(x=>x.n);pk[nk]=[...new Set((Array.isArray(v)?v:[]).map(n=>RN.pick[n]||n).filter(n=>names.includes(n)))]}c.picks=pk;
+ c.heroics=(c.heroics||[]).map(h=>({...h,n:RN.heroic[h.n]||h.n}));
+ if(c.quirk)c.quirk=RN.quirk[c.quirk]||c.quirk;
+ const pk={};for(const [k,v] of Object.entries(c.picks||{})){const nk=Object.values(RN.skill).map(m=>m[k]).find(Boolean)||String(k).replace(RN_ENG,'').trim();if(!CHOICE_SK[nk]){pk[k]=v;continue}
+  pk[nk]=[...new Set((Array.isArray(v)?v:[]).map(n=>RN.pick[n]||n))]}c.picks=pk;
  const ac={};for(const [k,v] of Object.entries(c.active||{})){const nk=RN.active[k]||k;ac[nk]=(Array.isArray(v)?v:[]).map(n=>RN.pick[n]||n)}c.active=ac;
  rnGear(c);return c}
 // 옮긴 결과가 저장본과 다르면 한 번 저장해 실제 방의 캐릭터도 새 룰북 데이터가 된다
