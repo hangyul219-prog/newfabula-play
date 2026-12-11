@@ -7,10 +7,11 @@ const TP={ctl:null,mod:null,host:null,bar:null,pan:null,edit:false,cat:'tree',ki
   view:(()=>{try{const v=localStorage.getItem('fu.paper.view');return['over','third','first'].includes(v)?v:'over'}catch{return 'over'}})(),
   on:(()=>{try{return localStorage.getItem('fu.paper')!=='0'}catch{return true}})(),
   NAMES:{core:'코어 룰북',high:'하이 판타지',techno:'테크노 판타지',natural:'내추럴 판타지'}};
+// the paper-map pieces (~40MB, tpaper-data.js beside index.html, written by apply.py) load only when the tab first opens
+const tpAssets=()=>window.TPAPER_DATA?Promise.resolve(window.TPAPER_DATA):new Promise((ok,no)=>{const s=document.createElement('script');s.src='tpaper-data.js';s.onload=()=>window.TPAPER_DATA?ok(window.TPAPER_DATA):no(Error('tpaper-data.js empty'));s.onerror=()=>{s.remove();no(Error('tpaper-data.js not found'))};document.head.append(s)});
 function tpEnsure(){
   if(TP.loading)return TP.loading;
-  TP.loading=import('tp/travel3d.js').then(m=>{TP.mod=m;
-    const assets=JSON.parse(byId('tpaper-data').textContent);
+  TP.loading=Promise.all([import('tp/travel3d.js'),tpAssets()]).then(([m,assets])=>{TP.mod=m;
     TP.host=document.createElement('div');TP.host.className='tphost';
     TP.ctl=m.mountTravel(TP.host,{assets,theme:P.map.paper||'core',skin:tpSkin(),view:TP.view,onView:v=>{TP.view=v;if(!TP.edit)try{localStorage.setItem('fu.paper.view',v)}catch{}tpBar()},
       onPick:p=>{V.pop=p.id;renderLoc()},onEdit:tpOnEdit});
@@ -87,11 +88,18 @@ function tpOnEdit(ev){if(!GM)return;const M=P.map;M.objs||(M.objs=[]);
 // above and from behind; in first person the carriage is behind the seat, so the line shows low in the middle
 function tpHoist(sel,anchor){const w=$('.mapwrap');if(!w||!TP.ctl||!TP.host?.isConnected)return;
   for(const el of $$(sel,byId('map'))){w.append(el);el.classList.add('tpsay');
-    const go=()=>{if(!el.isConnected||!TP.host?.isConnected)return;const p=TP.ctl.screenOf(anchor),W=w.clientWidth,H=w.clientHeight;
-      let x=p?p.x:W/2,y=p?p.y:H*.72;el.classList.toggle('tplow',!p);
+    let lx=NaN,ly=NaN,ll=null,raf=0;
+    const onVis=()=>{if(!document.hidden&&!raf&&el.isConnected&&TP.host?.isConnected)raf=requestAnimationFrame(go)};
+    document.addEventListener('visibilitychange',onVis);
+    const go=()=>{raf=0;if(!el.isConnected||!TP.host?.isConnected){document.removeEventListener('visibilitychange',onVis);return}if(document.hidden)return;
+      const p=TP.ctl.screenOf(anchor),W=w.clientWidth,H=w.clientHeight;
+      let x=p?p.x:W/2,y=p?p.y:H*.72;const low=!p;if(low!==ll){ll=low;el.classList.toggle('tplow',low)}
       // keep the bubble on screen: its box sits above the point, so the point stays the box height below the top edge
       const b=el.firstElementChild?.getBoundingClientRect(),bh=b?.height||80,bw=b?.width||200;
-      x=clamp(x,bw/2+12,W-bw/2-12);y=clamp(y,bh+16,H-24);el.style.left=x+'px';el.style.top=y+'px';requestAnimationFrame(go)};go()}}
+      x=clamp(x,bw/2+12,W-bw/2-12);y=clamp(y,bh+16,H-24);
+      if(Math.abs(x-lx)>=.5){lx=x;el.style.left=x+'px'}
+      if(Math.abs(y-ly)>=.5){ly=y;el.style.top=y+'px'}
+      raf=requestAnimationFrame(go)};go()}}
 function tpAnchorFor(k){const[t0,id]=String(k||'').split(':'),tk=t0==='c'&&P.map.toks?.find(x=>x.cid===id);return tk?{x:tk.x,y:tk.y}:'car'}
 {const _ms=mapSay;mapSay=function(m,q){const r=_ms.apply(this,arguments);if(tpActive())tpHoist('.mapsay:not(.skhost)',tpAnchorFor(m.at||m.who));return r}}
 {const _sk=skShow;skShow=function(c,p){const r=_sk.apply(this,arguments);if(tpActive()&&!byId('arena'))tpHoist('.skhost',tpAnchorFor('c:'+c.id));return r}}
