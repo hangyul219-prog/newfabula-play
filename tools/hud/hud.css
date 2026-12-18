@@ -85,7 +85,7 @@
 .hud-vic.still *{animation:none!important}
 /* themes: FF pops in on hard steps, Octopath glides softly */
 html[data-theme="ff"] .hud-call,html[data-theme="ff"] .hud-call.out{animation-timing-function:steps(3)}
-html[data-theme="ff"] .hc-t b{animation:none}
+html[data-theme="ff"] .hc-t b{animation:none}html[data-theme="ff"] .hud-call{width:min(520px,44cqw)}
 html[data-theme="ff"] .spr .hud-ret{left:auto;right:100%;bottom:calc(var(--sz)*.5cqh);width:clamp(34px,calc(var(--sz)*.3cqh),64px);translate:0 50%;animation:retNudge .5s steps(2) infinite}
 @keyframes retNudge{50%{translate:-6px 50%}}
 html[data-theme="octo"] .hud-call{animation:hcFade .3s ease-out both}html[data-theme="octo"] .hud-call.out{animation:hcFadeOut .4s ease-in forwards}
