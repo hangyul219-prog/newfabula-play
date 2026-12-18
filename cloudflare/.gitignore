@@ -1,0 +1,6 @@
+node_modules/
+.wrangler/
+.dev.vars
+# built by deploy.sh from the newfabula-play and newbula-sheet repos
+public/*
+!public/fbshim.js
