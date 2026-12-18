@@ -60,7 +60,7 @@ const GF={on:!GM&&localStorage.getItem('fu.gf')!=='0',dock:false,menu:null,seen:
     npc:()=>this.click('#topr [data-act="npcclose"]'),pc:()=>this.click('#pcbtn'),audio:()=>{BGM.unlock();setTimeout(audioPop,0)},
     net:()=>this.click('#netbtn'),tut:()=>this.click('#tutbtn'),out:()=>this.click('#outbtn'),
     theme:()=>{const s=byId('themesel');if(!s)return;const o=[...s.options],i=o.findIndex(x=>x.value===s.value);s.value=o[(i+1)%o.length].value;s.dispatchEvent(new Event('change',{bubbles:true}));toast('테마 · '+s.selectedOptions[0].textContent)},
-    web:()=>{localStorage.setItem('fu.gf','0');location.reload()}}[k]||(()=>{}))()},
+    web:()=>{LS.raw('fu.gf','0');location.reload()}}[k]||(()=>{}))()},
   // new chat lines float over the scene for a few seconds while the log is folded
   // the GM moving everyone to another screen (combat / stage / map) cuts with a theme wipe instead of a page swap
   last:'',wipe(){if(VOL.fx===false)return;byId('gf-wipe')?.remove();const w=document.createElement('div');w.id='gf-wipe';w.innerHTML='<i></i>';document.body.append(w);SFX.play('scene');setTimeout(()=>w.remove(),1100)},
