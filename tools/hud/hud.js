@@ -25,9 +25,9 @@ const HUD={last:{},
       c.animate([{translate:`${dx}px 0`},{translate:'0 0'}],{duration:420,easing:'cubic-bezier(.2,.9,.25,1.15)'})}
     setTimeout(()=>row.querySelectorAll('.in').forEach(c=>c.classList.remove('in')),900)},
   // 2. target: a marker on the selected foe and a card with its name, HP and affinities (hidden until studied, as in the sheet)
-  target(ar,F){const u=F.find(x=>x.k===SEL);for(const m of $$('#units .hud-ret'))if(m.parentNode.dataset.k!==SEL)m.remove();
+  target(ar,F){const u=F.find(x=>x.k===SEL);for(const m of $$('#units .hud-ret'))if(m.closest('.spr')?.dataset.k!==SEL)m.remove();
     let card=byId('hud-foe');if(!u){card?.classList.add('out');return}
-    const sp=$(`#units .spr[data-k="${CSS.escape(u.k)}"]`);if(sp&&!sp.querySelector('.hud-ret')){const m=document.createElement('div');m.className='hud-ret';m.innerHTML=`<img src="${this.art('reticle')}" alt="">`;sp.append(m)}
+    const sp=$(`#units .spr[data-k="${CSS.escape(u.k)}"]`);if(sp&&!sp.querySelector('.hud-ret')){const m=document.createElement('div');m.className='hud-ret';m.innerHTML=`<img src="${this.art('reticle')}" alt="">`;m.style.setProperty('--ret',`url(${this.art('reticle')})`);(sp.querySelector('.bob')||sp).append(m)}// inside .bob: its box is the trimmed figure, so the marker fits the sprite and bobs with it
     if(!card){card=document.createElement('div');card.id='hud-foe';ar.append(card)}
     const show=seen(u),o=u.o,pct=u.max?Math.max(0,Math.min(100,u.hp/u.max*100)):0;
     const aff=show?Object.entries(o.aff||{}).filter(([,v])=>['vu','rs','im','ab'].includes(v)):[];
