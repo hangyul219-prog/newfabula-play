@@ -11,8 +11,8 @@ def key(im):
     a=np.asarray(im.convert('RGB')).astype(np.float32)/255;r,g,b=a[...,0],a[...,1],a[...,2]
     spill=g-np.maximum(r,b)# how much greener than its other channels a pixel is
     al=1-np.clip((spill-.12)/.30,0,1)
-    g2=np.minimum(g,np.maximum(r,b)+.04)# despill the green fringe on soft edges
-    rgb=np.dstack([r,np.where(al<1,g2,g),b])
+    g2=np.minimum(g,np.maximum(r,b)+.04)# despill everywhere: the art has no green, so any green cast is background bleed (soft fades, fringes)
+    rgb=np.dstack([r,g2,b])
     m=min(im.size);al[-int(.16*m):,-int(.16*m):]*=(spill[-int(.16*m):,-int(.16*m):]<.02)# Gemini's sparkle mark sits in the bottom-right corner
     return Image.fromarray((np.dstack([rgb,al])*255+.5).astype(np.uint8),'RGBA')
 def crop(im,pad=6):

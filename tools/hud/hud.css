@@ -93,3 +93,6 @@ html[data-theme="octo"] .hc-t b{animation:hbName .6s ease-out both}
 @keyframes hcFade{from{opacity:0;translate:-50% 12px}}@keyframes hcFadeOut{to{opacity:0;translate:-50% -8px}}
 @media (prefers-reduced-motion:reduce){#hud-order *,#hud-foe,#hud-foe *,.hud-ret,.hud-call,.hud-call *,#hud-boss,#hud-boss *,.hud-vic *{animation:none!important;transition:none!important}}
 html[data-theme="metaphor"] .ho-face{clip-path:polygon(12% 0,100% 0,88% 100%,0 100%)}
+/* Octopath: the gold pointer floats over the foe's head and bobs */
+html[data-theme="octo"] .spr .hud-ret{bottom:calc(var(--sz)*1cqh + 34px);width:clamp(30px,calc(var(--sz)*.22cqh),56px);translate:-50% 0;animation:retIn .3s ease-out both,retBob 1.2s .3s ease-in-out infinite}
+@keyframes retBob{50%{translate:-50% -8px}}
