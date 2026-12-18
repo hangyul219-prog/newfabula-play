@@ -1,0 +1,95 @@
+/* game HUD: placement and motion only — every frame, cursor, icon and title is Gemini art (FXDATA <theme>/hud/*) */
+/* turn order (top right): chips glide when the order changes; the side to act breathes, spent chips flash and sink */
+#hud-order{position:absolute;top:clamp(64px,10cqh,96px);right:18px;z-index:30;display:flex;gap:4px;pointer-events:none}
+.ho-chip{position:relative;display:block;width:clamp(34px,5.4cqh,50px);aspect-ratio:1;transition:translate .3s,filter .3s,opacity .3s}
+.ho-chip .ho-fr{position:absolute;inset:0;width:100%;height:100%}
+.ho-face{position:absolute;left:var(--hl);top:var(--ht);right:var(--hr);bottom:var(--hb);overflow:hidden;display:grid;place-items:center;background:rgba(10,20,30,.8);color:#fff;font-weight:800}
+.ho-chip.foe .ho-face{background:rgba(80,12,24,.85)}
+.ho-face img{width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.ho-chip.acted{filter:grayscale(1) brightness(.5);translate:0 8px;scale:.8}
+.ho-chip.turn{animation:hoTurn 1.3s ease-in-out infinite}
+.ho-chip.me{translate:0 -6px}
+.ho-chip.in{animation:hoIn .55s var(--d) both cubic-bezier(.2,1.5,.4,1)}
+.ho-chip.spend{animation:hoSpend .55s ease-out}
+.ho-chip.gone{animation:hoGone .35s forwards}
+@keyframes hoIn{from{opacity:0;translate:0 -34px;scale:1.7;rotate:-12deg}}
+@keyframes hoTurn{50%{scale:1.12;filter:drop-shadow(0 0 6px rgba(255,255,255,.55))}}
+@keyframes hoSpend{0%{filter:brightness(3.5);scale:1.35}100%{}}
+@keyframes hoGone{to{opacity:0;scale:.2;translate:0 24px}}
+/* target marker: snaps onto the foe, then idles (spin-in, breathe) */
+.spr .hud-ret{position:absolute;left:50%;bottom:calc(var(--sz)*.42cqh);width:calc(var(--sz)*.8cqh);max-width:260px;translate:-50% 50%;pointer-events:none;z-index:3;animation:retIn .32s cubic-bezier(.2,1.6,.4,1) both,retIdle 1.6s .32s ease-in-out infinite}
+.spr .hud-ret img{width:100%;display:block}
+@keyframes retIn{from{scale:2.2;rotate:-90deg;opacity:0}}
+@keyframes retIdle{50%{scale:.9}}
+/* foe card (top left under the round): slides in skewed, icons pop one by one */
+#hud-foe{position:absolute;left:18px;top:clamp(70px,11cqh,104px);z-index:30;width:min(340px,34cqw);padding:8px 12px 10px;background:linear-gradient(100deg,rgba(0,0,0,.82),rgba(0,0,0,.35));color:#fff;pointer-events:none;transition:opacity .25s,translate .25s}
+#hud-foe.out{opacity:0;translate:-30px 0}
+#hud-foe.enter{animation:hfIn .38s cubic-bezier(.2,1.3,.4,1)}
+#hud-foe.enter .hf-aff span{animation:hfPop .4s calc(.18s + var(--i)*.07s) both cubic-bezier(.2,1.8,.4,1)}
+@keyframes hfIn{from{translate:-60px 0;skew:-14deg;opacity:0}}
+@keyframes hfPop{from{scale:0;rotate:-30deg}}
+.hf-nm{display:flex;align-items:baseline;gap:8px}.hf-nm b{font-size:18px}.hf-nm small,.hf-nm i{opacity:.7;font-size:11px;letter-spacing:.12em}
+.hf-hp{position:relative;height:8px;margin:6px 0;background:rgba(255,255,255,.15)}
+.hf-hp span{position:absolute;inset:0 auto 0 0;background:#e2333f;transition:width .5s}
+.hf-hp em{position:absolute;right:0;top:-18px;font-size:11px;font-style:normal;opacity:.85}
+.hf-aff{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px}
+.hf-aff span{display:flex;align-items:center;gap:3px}.hf-aff img{height:24px}
+/* skill call: wipes in, the name slams, holds, wipes out (foe side comes from the right, mirrored) */
+.hud-call{position:absolute;left:50%;top:clamp(96px,15cqh,150px);z-index:45;width:min(760px,70cqw);translate:-50% 0;pointer-events:none;animation:hcIn .2s ease-out both}
+.hud-call>img{width:100%;display:block}
+.hud-call.foe>img{scale:-1 1}
+.hc-t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.8);rotate:-2deg}
+.hc-t b{font-size:clamp(22px,4cqh,40px);line-height:1;animation:hcSlam .34s .08s cubic-bezier(.2,1.8,.4,1) both}
+.hc-t small{font-size:11px;letter-spacing:.3em;opacity:.8}.hc-t i{font-size:12px;opacity:.85}
+.hud-call.out{animation:hcOut .38s ease-in forwards}
+@keyframes hcIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes hcSlam{from{scale:2.2;opacity:0;letter-spacing:.5em}}
+@keyframes hcOut{to{clip-path:inset(0 0 0 100%);translate:-40% 0}}
+.hud-call.foe{animation-name:hcInR}.hud-call.foe.out{animation-name:hcOutL}
+@keyframes hcInR{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
+@keyframes hcOutL{to{clip-path:inset(0 100% 0 0);translate:-60% 0}}
+/* boss bar (top centre, under the turn banner): drops in, shakes on a hit, the lost chunk lingers then drains */
+#hud-boss{position:absolute;left:clamp(180px,13cqw,230px);top:10px;z-index:29;width:clamp(220px,calc(50cqw - 120px - clamp(180px,13cqw,230px)),480px);pointer-events:none;color:#fff;text-shadow:0 2px 3px #000}
+#hud-boss.enter{animation:hbIn .6s cubic-bezier(.2,1.3,.4,1)}
+#hud-boss.out{opacity:0;transition:opacity .4s}
+#hud-boss.hit .hb-bar{animation:hbHit .4s}
+#hud-boss.low .hb-fill{animation:hbLow .8s ease-in-out infinite}
+@keyframes hbIn{from{translate:0 -40px;opacity:0}}
+@keyframes hbHit{20%{translate:-6px 2px}40%{translate:5px -2px}60%{translate:-3px 1px}80%{translate:2px 0}}
+@keyframes hbLow{50%{filter:brightness(1.6)}}
+.hb-nm{display:flex;align-items:baseline;gap:8px;padding-left:14%;line-height:1.1}.hb-nm b{font-size:15px;letter-spacing:.06em}.hb-nm small{font-size:10px;letter-spacing:.3em;opacity:.75}
+#hud-boss.enter .hb-nm b{animation:hbName .7s ease-out both}
+@keyframes hbName{from{letter-spacing:.6em;opacity:0}}
+.hb-bar{position:relative}.hb-bar>img{position:relative;width:100%;display:block}
+.hb-slot{position:absolute;left:var(--hl);top:var(--ht);right:var(--hr);bottom:var(--hb);overflow:hidden}
+.hb-slot span{position:absolute;inset:0 auto 0 0}
+.hb-fill{background:linear-gradient(180deg,#ff6a6a,#b3121f);transition:width .18s}
+.hb-lag{background:#fff3c4;transition:width .6s ease-in}
+.hb-num{position:absolute;right:4%;top:0;font-size:11px;font-style:normal;opacity:.85}
+/* results: title slams down with a shake, cards slide in one by one, numbers count up */
+.hud-vic{flex-direction:column;gap:14px;background:rgba(0,0,0,.8);cursor:pointer}
+.hv-title{width:min(760px,86vw);animation:hvSlam .55s .1s cubic-bezier(.2,1.4,.4,1) both,hvShake .4s .62s}
+.hv-title img{width:100%;display:block}.hv-title b{display:block;text-align:center;font-size:64px;color:#fff}
+.hv-round{margin:0;color:#fff;letter-spacing:.4em;font-size:13px;animation:hvFade .4s .6s both}
+.hv-rows{display:flex;flex-direction:column;gap:8px;width:min(620px,92vw)}
+.hv-row{display:grid;grid-template-columns:52px 1fr repeat(3,90px);align-items:center;gap:10px;padding:6px 14px 6px 6px;background:linear-gradient(100deg,rgba(255,255,255,.12),rgba(255,255,255,.02));color:#fff;animation:hvRow .45s calc(.7s + var(--i)*.09s) cubic-bezier(.2,1.2,.4,1) both}
+.hv-row.mvp{background:linear-gradient(100deg,rgba(255,210,90,.35),rgba(255,210,90,.04))}
+.hv-row.mvp b:after{content:" MVP";font-size:10px;letter-spacing:.2em;color:#ffd75a}
+.hv-face{width:52px;height:52px;overflow:hidden;display:grid;place-items:center;background:rgba(0,0,0,.5);font-weight:800}.hv-face img{width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.hv-row>span:not(.hv-face){display:flex;flex-direction:column;align-items:flex-end}.hv-row small{font-size:10px;opacity:.7}.hv-row em{font-style:normal;font-size:22px;font-variant-numeric:tabular-nums}
+.hv-foot{margin:4px 0 0;color:#fff;opacity:.5;font-size:12px;animation:hvFade .4s 1.4s both}
+@keyframes hvSlam{from{scale:2.6;opacity:0;filter:blur(8px)}}
+@keyframes hvShake{25%{translate:-8px 3px}50%{translate:6px -2px}75%{translate:-3px 1px}}
+@keyframes hvRow{from{translate:80px 0;opacity:0}}
+@keyframes hvFade{from{opacity:0}}
+.hud-vic.still *{animation:none!important}
+/* themes: FF pops in on hard steps, Octopath glides softly */
+html[data-theme="ff"] .hud-call,html[data-theme="ff"] .hud-call.out{animation-timing-function:steps(3)}
+html[data-theme="ff"] .hc-t b{animation:none}
+html[data-theme="ff"] .spr .hud-ret{left:auto;right:100%;bottom:calc(var(--sz)*.5cqh);width:clamp(34px,calc(var(--sz)*.3cqh),64px);translate:0 50%;animation:retNudge .5s steps(2) infinite}
+@keyframes retNudge{50%{translate:-6px 50%}}
+html[data-theme="octo"] .hud-call{animation:hcFade .3s ease-out both}html[data-theme="octo"] .hud-call.out{animation:hcFadeOut .4s ease-in forwards}
+html[data-theme="octo"] .hc-t b{animation:hbName .6s ease-out both}
+@keyframes hcFade{from{opacity:0;translate:-50% 12px}}@keyframes hcFadeOut{to{opacity:0;translate:-50% -8px}}
+@media (prefers-reduced-motion:reduce){#hud-order *,#hud-foe,#hud-foe *,.hud-ret,.hud-call,.hud-call *,#hud-boss,#hud-boss *,.hud-vic *{animation:none!important;transition:none!important}}
+html[data-theme="metaphor"] .ho-face{clip-path:polygon(12% 0,100% 0,88% 100%,0 100%)}
