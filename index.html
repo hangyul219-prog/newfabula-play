@@ -8152,7 +8152,7 @@ const HUD={last:{},
   boss(ar,F){const rankOf=u=>(u.o.villain?100+vTier(u.o):0)+(+u.o.rank||0),b=F.filter(u=>u.hp>0&&rankOf(u)>=2).sort((x,y)=>rankOf(y)-rankOf(x))[0];
     let el=byId('hud-boss');if(!b){if(el){el.classList.add('out');setTimeout(()=>el?.remove(),400)}return}
     const show=seen(b),pct=show&&b.max?Math.max(0,Math.min(100,b.hp/b.max*100)):100;
-    if(!el||el.dataset.k!==b.k){el?.remove();el=document.createElement('div');el.id='hud-boss';el.dataset.k=b.k;el.className='enter';
+    if(!el||el.dataset.k!==b.k||el.classList.contains('out')){el?.remove();el=document.createElement('div');el.id='hud-boss';el.dataset.k=b.k;el.className='enter';
       el.innerHTML=`<div class="hb-nm"><small>${b.o.villain?'VILLAIN':'CHAMPION'}</small><b>${esc(b.name)}</b></div><div class="hb-bar"><div class="hb-slot"><span class="hb-lag"></span><span class="hb-fill"></span></div><img src="${this.art('boss')}" alt=""></div><em class="hb-num"></em>`;
       this.hole(el.querySelector('.hb-bar'),'boss');ar.append(el);this.last[b.k]=pct}
     el.querySelector('.hb-fill').style.width=pct+'%';el.querySelector('.hb-num').textContent=show?`${b.hp} / ${b.max}`:'';
@@ -8172,7 +8172,7 @@ const HUD={last:{},
         <span><small>준 피해</small><em data-n="${+r.d||0}">0</em></span><span><small>받은 피해</small><em data-n="${+r.t||0}">0</em></span><span><small>쓰러짐</small><em data-n="${+r.down||0}">0</em></span></div>`}).join('')}</div>
       <p class="hv-foot">아무 곳이나 눌러 닫기</p></div>`;
     hydrate($('#modal'));SFX.play('cutin');
-    const m=$('#modal .hud-vic'),close=()=>{removeEventListener('keydown',key,true);if(m.isConnected)$('#modal').innerHTML=''},key=e=>{if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();close()}};
+    const m=$('#modal .hud-vic'),close=()=>{removeEventListener('keydown',key,true);if(m.isConnected)$('#modal').innerHTML=''},key=e=>{if(!m.isConnected)return removeEventListener('keydown',key,true);if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();close()}};// replaced by another window: let go without eating its key
     m.addEventListener('click',close);addEventListener('keydown',key,true);
     const t0=performance.now()+700+rows.length*90,ems=$$('#modal .hv-row em');
     const step=t=>{const k=this.fx()?Math.max(0,Math.min(1,(t-t0)/800)):1,e=1-(1-k)**3;for(const m of ems)m.textContent=Math.round(+m.dataset.n*e);if(k<1&&ems[0]?.isConnected)requestAnimationFrame(step)};requestAnimationFrame(step)}};
@@ -8184,7 +8184,7 @@ const HUD={last:{},
 FXP.hudcall=ev=>HUD.call(ev);
 autoRecord=function(){const s=P.combat.stats||{},E=P.combat.enemies||[];FXB.emit({type:'record',round:+P.combat.round||0,win:E.length>0&&E.every(e=>e.hp<=0),
   rows:pcs().map(c=>{const r=s['c:'+c.id]||{};return{id:c.id,n:c.name,d:r.d||0,t:r.t||0,down:r.down||0}})})};
-FXP.record=ev=>setTimeout(()=>HUD.result(ev),3200);// after the battle-end banner (held 2.6s)
+FXP.record=ev=>setTimeout(()=>{if(!$('#modal').children.length)HUD.result(ev)},3200);// a window already open (a half-written NPC, an edit form) keeps its work: the results are skipped there// after the battle-end banner (held 2.6s)
 if(byId('arena'))HUD.sync();
 </script><!--/hud--></body>
 </html>

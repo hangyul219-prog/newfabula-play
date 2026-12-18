@@ -36,6 +36,9 @@ def run(p,th):
     pg.evaluate("()=>{const e=P.combat.enemies[0];e.hp=Math.round(e.maxHp*.2);saveC();renderCombat()}");pg.wait_for_timeout(150)
     ok(pg.evaluate("()=>document.getElementById('hud-boss').classList.contains('hit')&&document.getElementById('hud-boss').classList.contains('low')"),'boss bar shakes and turns low')
     pg.wait_for_timeout(1200);ok(pg.evaluate("()=>Math.abs(parseFloat(document.querySelector('.hb-lag').style.width)-20)<1"),'lag bar drains to the new HP')
+    # a killing blow undone at once: the bar must come back, not be removed by the fading one's timer
+    pg.evaluate("()=>{const e=P.combat.enemies[0],hp=e.hp;e.hp=0;renderCombat();e.hp=hp;renderCombat()}");pg.wait_for_timeout(700)
+    ok(pg.evaluate("()=>!!document.querySelector('#hud-boss:not(.out)')"),'boss bar survives an undone kill')
     # skill call banner (every window plays it from the FX bus)
     pg.evaluate("()=>FXB.emit({type:'hudcall',side:'ally',who:'레온',name:'그림자 일격',en:'SKILL'})");pg.wait_for_timeout(450)
     ok(pg.evaluate("()=>document.querySelector('.hud-call b')?.textContent==='그림자 일격'"),'skill call shows the name');pg.screenshot(path=str(OUT/f'hud_{th}_2.png'))
@@ -45,6 +48,12 @@ def run(p,th):
     ok(pg.evaluate("()=>document.querySelector('#modal .hv-row em').textContent==='120'"),'results count up to the final numbers')
     ok(pg.evaluate("()=>document.querySelector('#modal .hv-row').classList.contains('mvp')"),'top damage dealer is MVP');pg.screenshot(path=str(OUT/f'hud_{th}_3.png'))
     pg.click('#modal .hud-vic');pg.wait_for_timeout(300);ok(pg.evaluate("()=>!document.querySelector('#modal .hud-vic')"),'clicking closes the results')
+    # another window replaces the results: its first key press is not eaten
+    ok(pg.evaluate("()=>{HUD.result({rows:[]});document.getElementById('modal').innerHTML='<input id=qk>';const e=new KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true});document.getElementById('qk').dispatchEvent(e);document.getElementById('modal').innerHTML='';return !e.defaultPrevented}"),'results let go of keys once replaced')
+    # a window already open (a half-written NPC) is not painted over by the results
+    pg.evaluate("()=>{document.getElementById('modal').innerHTML='<div id=draft></div>';FXP.record({rows:[]})}");pg.wait_for_timeout(3500)
+    ok(pg.evaluate("()=>!!document.getElementById('draft')&&!document.querySelector('#modal .hud-vic')"),'results keep an open window intact')
+    pg.evaluate("()=>{document.getElementById('modal').innerHTML=''}")
     # effects off: no banner
     pg.evaluate("()=>{VOL.fx=false;FXB.emit({type:'hudcall',side:'foe',who:'x',name:'y'})}");pg.wait_for_timeout(200)
     ok(pg.evaluate("()=>!document.querySelector('.hud-call')"),'effects off: no banner')

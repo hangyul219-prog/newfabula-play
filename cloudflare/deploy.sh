@@ -26,6 +26,8 @@ while :; do
   python tools/cf_apply.py
   # the built site on a local server: both pages open, take a group code, join a room and sync, with no page error
   python -I -X utf8 tests/e2e_test.py --local
+  # the game rules on the exact play tool about to ship (655 combat scenarios); a failure stops the deploy
+  python -I -X utf8 "$src/newfabula-play/tests/combat_test.py"
   npx -y wrangler deploy
   # the other repo's run may have finished first with newer code: build again until what is live is what is on GitHub
   [ "$(heads)" = "$built" ] && break
