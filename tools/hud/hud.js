@@ -20,10 +20,10 @@ const HUD={last:{},
       c.classList.toggle('foe',side(u)==='npc');c.classList.toggle('acted',spent);c.classList.toggle('turn',!spent&&side(u)===nt);c.classList.toggle('me',SEL===u.k);
       if(spent&&!was&&!c.classList.contains('in')&&this.fx()){c.classList.remove('spend');void c.offsetWidth;c.classList.add('spend')}
       c.title=u.name;row.append(c)});// append in order = reorder
+    setTimeout(()=>row.querySelectorAll('.in').forEach(c=>c.classList.remove('in')),900);// also with effects off: a chip still marked new never flashes once they are back on
     if(!this.fx())return;
     for(const c of row.children){const x=before.get(c.dataset.k);if(x==null)continue;const dx=x-c.getBoundingClientRect().left;if(Math.abs(dx)<1)continue;
-      c.animate([{translate:`${dx}px 0`},{translate:'0 0'}],{duration:420,easing:'cubic-bezier(.2,.9,.25,1.15)'})}
-    setTimeout(()=>row.querySelectorAll('.in').forEach(c=>c.classList.remove('in')),900)},
+      c.animate([{translate:`${dx}px 0`},{translate:'0 0'}],{duration:420,easing:'cubic-bezier(.2,.9,.25,1.15)'})}},
   // 2. target: a marker on the selected foe and a card with its name, HP and affinities (hidden until studied, as in the sheet)
   target(ar,F){const u=F.find(x=>x.k===SEL);for(const m of $$('#units .hud-ret'))if(m.closest('.spr')?.dataset.k!==SEL)m.remove();
     let card=byId('hud-foe');if(!u){card?.classList.add('out');return}

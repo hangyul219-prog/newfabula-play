@@ -1,7 +1,7 @@
 # Sync merge check: Firebase path split/rejoin (NET.flat/unflat) must give back exactly what went in,
 # and a rejoin (NET.first) must keep both this browser's offline edit and the room's edit. Offline only; never touches Firebase.
 # usage: python -I -X utf8 tests/sync_test.py      (needs: pip install playwright, Microsoft Edge)
-import pathlib,sys
+import os,pathlib,sys
 from playwright.sync_api import sync_playwright
 URL=(pathlib.Path(__file__).resolve().parent.parent/'index.html').as_uri()
 JS=r"""()=>{const out=[],eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rt=(k,v)=>NET.unflat(k,NET.rflat(NET.nest(NET.flat(k,v))));
@@ -16,7 +16,7 @@ JS=r"""()=>{const out=[],eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rt=(k,v
  LS.set(k,{...base,c1:{...base.c1,hp:7}});NET.first(k,NET.flat(k,{...base,c2:{...base.c2,hp:1}}),B0,'T');const m=LS.get(k,{});
  out.push(['rejoin keeps both edits',m.c1?.hp===7&&m.c2?.hp===1,JSON.stringify(m)]);NET.on=on;NET.room=room;return out}"""
 with sync_playwright() as p:
-    b=p.chromium.launch(channel='msedge',headless=True);pg=b.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    b=p.chromium.launch(channel=os.environ.get('E2E_CHANNEL','msedge'),headless=True);pg=b.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto(URL);pg.evaluate("()=>{localStorage.clear();localStorage.setItem('fu.fbcfg','offline')}");pg.reload();pg.wait_for_function("()=>typeof NET==='object'&&typeof LS==='object'")
     res=pg.evaluate(JS);b.close()
 bad=[r for r in res if not r[1]]

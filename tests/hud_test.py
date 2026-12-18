@@ -1,6 +1,6 @@
 # game HUD: turn order, target marker + foe card, skill call, boss bar, results screen, per theme; offline, never touches Firebase
 # usage: python -I -X utf8 tests/hud_test.py [theme|all] [outdir]
-import json,sys,pathlib
+import json,os,sys,pathlib
 from playwright.sync_api import sync_playwright
 D=pathlib.Path(__file__).parent;TH=sys.argv[1] if len(sys.argv)>1 else 'metaphor'
 OUT=pathlib.Path(sys.argv[2] if len(sys.argv)>2 else D/'shots');OUT.mkdir(exist_ok=True)
@@ -16,7 +16,7 @@ def boot(pg):
     o=pg.get_by_text('오프라인으로만 쓰기')
     if o.count() and o.first.is_visible():o.first.click();pg.wait_for_timeout(800)
 def run(p,th):
-    b=p.chromium.launch(channel='msedge',headless=True);pg=b.new_page(viewport={'width':1600,'height':900});errs=[]
+    b=p.chromium.launch(channel=os.environ.get('E2E_CHANNEL','msedge'),headless=True);pg=b.new_page(viewport={'width':1600,'height':900});errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto(U);pg.evaluate("s=>{localStorage.clear();for(const k in s)localStorage.setItem(k,s[k])}",{'fu.user':json.dumps('GM'),'fu.role':json.dumps('gm'),'fu.room':'','fu.fbcfg':'offline','fu.theme':json.dumps(th),'fu.play.tab':json.dumps('combat')})
     pg.reload();boot(pg);pg.evaluate((D/'t_auto.js').read_text(encoding='utf-8'))
@@ -57,6 +57,8 @@ def run(p,th):
     # effects off: no banner
     pg.evaluate("()=>{VOL.fx=false;FXB.emit({type:'hudcall',side:'foe',who:'x',name:'y'})}");pg.wait_for_timeout(200)
     ok(pg.evaluate("()=>!document.querySelector('.hud-call')"),'effects off: no banner')
+    pg.evaluate("()=>{byId('hud-order').innerHTML='';renderCombat()}");pg.wait_for_timeout(1100)
+    ok(pg.evaluate("()=>!document.querySelector('#hud-order .ho-chip.in')"),'effects off: new chips lose their new mark')
     # the player's own game screen: unstudied foes keep their numbers and affinities hidden
     pg.evaluate("()=>{VOL.fx=true;CH.c1.owner='P1';P.combat.enemies[1].reveal=false;saveC();saveP();localStorage.setItem('fu.role','pl');localStorage.setItem('fu.user','P1')}")
     pg.reload();boot(pg);pg.evaluate("()=>{byId('pcpick')?.remove();SEL='e:'+P.combat.enemies[1].id;render()}");pg.wait_for_timeout(1500)
