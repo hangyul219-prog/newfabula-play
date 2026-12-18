@@ -1,6 +1,6 @@
 node_modules/
 .wrangler/
 .dev.vars
-# built by deploy.sh from the newfabula-play and newbula-sheet repos
-public/*
-!public/fbshim.js
+# built by deploy.sh: the tools from newfabula-play and newbula-sheet, the server from persona_play_tool/cloudflare
+public/
+src/

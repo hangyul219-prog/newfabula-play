@@ -1,8 +1,9 @@
 # Switches the play tool (public/index.html) and sheet (public/sheet/index.html) from Firebase to the
 # Cloudflare backend: loads /fbshim.js instead of the Firebase SDK and takes a group code instead of a firebaseConfig.
-# Also moves the paper-map pictures out of public/tpaper-data.js (40 MB, over the 25 MiB asset limit) into public/assets/.
-# Safe to run again after copying fresh files from the GitHub repos (deploy.sh does that).
-import hashlib, pathlib, re, shutil, base64
+# Also moves big inline pictures into public/assets/<sha256-12>.<ext>: all of tpaper-data.js's paper-map pictures (40 MB,
+# over the 25 MiB asset limit) and the tools' theme art (15 of the play tool's 17 MB), so a new version of a page costs
+# its code only and players' browsers keep the pictures. Safe to run again after copying fresh files from the GitHub repos.
+import hashlib, pathlib, re, base64
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "public"
 SHIM = '<script src="/fbshim.js"></script>'
@@ -36,23 +37,25 @@ def patch(path):
     write(path, s)
     print(path.relative_to(ROOT.parent), n0, "->", len(s))
 
-def paper_assets(path):
+def move_pictures(path, min_b64):
     s = read(path)
-    if "data:image/" not in s: return print(path.name, "already moved")
     out = ROOT / "assets"
-    shutil.rmtree(out, ignore_errors=True)  # only this file writes here: start clean so old pictures don't pile up
-    out.mkdir()
+    out.mkdir(exist_ok=True)
     def repl(m):
         data = base64.b64decode(m.group(2))
         name = hashlib.sha256(data).hexdigest()[:12] + "." + m.group(1)
         (out / name).write_bytes(data)
-        return "/assets/" + name  # the travel tab loads these with new Image(): a same-origin URL works the same
-    s, n = re.subn(r"data:image/(webp|png|jpeg|avif);base64,([A-Za-z0-9+/=]+)", repl, s)
+        return "/assets/" + name  # the tools only show these (img src, CSS url(), new Image()): a same-origin URL works the same
+    s, n = re.subn(r"data:image/(webp|png|jpeg|avif|gif);base64,([A-Za-z0-9+/=]{%d,})" % min_b64, repl, s)
     write(path, s)
-    print(f"{path.name}: {n} pictures moved, now {len(s)/1e6:.1f} MB; assets/ {sum(f.stat().st_size for f in out.iterdir())/1e6:.1f} MB")
+    print(f"{path.relative_to(ROOT)}: {n} pictures moved, now {len(s)/1e6:.1f} MB")
 
 patch(ROOT / "index.html")
 patch(ROOT / "sheet" / "index.html")
-paper_assets(ROOT / "tpaper-data.js")
+move_pictures(ROOT / "tpaper-data.js", 1)
+# small icons stay inline: a request each would cost more than their bytes
+move_pictures(ROOT / "index.html", 6000)
+move_pictures(ROOT / "sheet" / "index.html", 6000)
+print(f"assets/: {sum(f.stat().st_size for f in (ROOT / 'assets').iterdir())/1e6:.1f} MB")
 for f in [ROOT / "index.html", ROOT / "sheet" / "index.html", ROOT / "tpaper-data.js"]:
     assert f.stat().st_size < 25 * 2**20, f"{f.name} is over the 25 MiB asset limit"
