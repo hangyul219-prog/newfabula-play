@@ -14,7 +14,12 @@ JS=r"""()=>{const out=[],eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),rt=(k,v
  const k='fu.chars',base={c1:{id:'c1',name:'A',hp:10},c2:{id:'c2',name:'B',hp:5}},fb=NET.flat(k,base),on=NET.on,room=NET.room;
  NET.on=false;NET.room='T';const B0={room:'T',k:{[k]:Object.fromEntries(Object.entries(fb).map(([p,x])=>[p,NET.h(x)]))}};
  LS.set(k,{...base,c1:{...base.c1,hp:7}});NET.first(k,NET.flat(k,{...base,c2:{...base.c2,hp:1}}),B0,'T');const m=LS.get(k,{});
- out.push(['rejoin keeps both edits',m.c1?.hp===7&&m.c2?.hp===1,JSON.stringify(m)]);NET.on=on;NET.room=room;return out}"""
+ out.push(['rejoin keeps both edits',m.c1?.hp===7&&m.c2?.hp===1,JSON.stringify(m)]);NET.on=on;NET.room=room;
+ // room data from another browser must not become HTML: attribute values with " < > are dropped, dice values are escaped
+ const bad='x"><img src=x onerror=window.__xss=1>',c=NET.clean({id:'n1',img:bad,list:[{id:bad,text:'"안녕" <3',art:'i2'}]});
+ out.push(['room values that break attributes are dropped',eq(c,{id:'n1',list:[{text:'"안녕" <3',art:'i2'}]}),JSON.stringify(c)]);
+ const h=chatHTML({id:'m',t:1,name:'a',text:'b',roll:[bad],d:bad,mod:bad,total:bad});
+ out.push(['chat dice values are escaped',!h.includes('<img'),h]);return out}"""
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge',headless=True);pg=b.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto(URL);pg.evaluate("()=>{localStorage.clear();localStorage.setItem('fu.fbcfg','offline')}");pg.reload();pg.wait_for_function("()=>typeof NET==='object'&&typeof LS==='object'")

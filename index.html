@@ -3082,6 +3082,8 @@ const NET={room:'',db:null,on:false,live:false,last:{},skew:0,
       const m=new Map(items.map(it=>[String(it.id),it])),a=ord.map(id=>m.get(String(id))).filter(Boolean);for(const it of items)if(!a.includes(it))a.push(it);return a}
     for(const c of ks)x[c]=this.relist(x[c]);return x},
   nest(f){const o={};for(const[p,x]of Object.entries(f)){const ks=p.split('/');let t=o;for(const c of ks.slice(0,-1))t=t[c]=t[c]||{};t[ks.at(-1)]=x}return o},
+  // room data is written by other browsers: an id or image value with " < > would break out of the HTML attribute it is drawn into, so it is dropped
+  clean(x){if(x&&typeof x==='object')for(const[c,y]of Object.entries(x)){if(typeof y!=='string')this.clean(y);else if(/^(id|k|img|art|portrait|face|bg|src)$/.test(c)&&/["<>]/.test(y))delete x[c]}return x},
   same(a,b){const ka=Object.keys(a);return ka.length===Object.keys(b).length&&ka.every(p=>a[p]===b[p])},
   h(x){let v=5381;for(let i=0;i<x.length;i++)v=(v*33^x.charCodeAt(i))|0;return v.toString(36)+'.'+x.length.toString(36)},
   // remembers what each path looked like at the last sync, so edits made while disconnected can be told apart on rejoin
@@ -3092,7 +3094,7 @@ const NET={room:'',db:null,on:false,live:false,last:{},skew:0,
     else if(k==='fu.chars'){// data from offline use or another room: only this user's own characters come along
       const mine=Object.fromEntries(Object.entries(loc||{}).filter(([,c])=>c.owner===USER||(!B0.room&&!c.owner)));mf={...rf,...this.flat(k,mine)}}
     else mf=!Object.keys(rf).length&&!B0.room&&!this.LISTS.includes(k)?lf:rf;// offline prep (the GM's combat or map) seeds an empty room; chat/log/fx never carry over
-    const v=this.unflat(k,mf);
+    const v=this.clean(this.unflat(k,mf));
     if(k==='fu.fx')for(const e of v)FXB.seen.add(e.id);// effects that already played elsewhere don't replay on join
     if(k==='fu.play'&&typeof FX!=='undefined')for(const l of v.stage?.lines||[])if(l.fx)FX.seen.add(l.id);
     this.last[k]=rf;this.keep(k);if(!this.same(lf,mf))SYNC.receive(k,v);this.push(k,v)},
@@ -3141,7 +3143,7 @@ NET.patchFlat=function(flat,patch){const f={...flat};for(const[p,v]of Object.ent
 NET.recv=function(k,rf){
  this.wire[k]=rf;let merged=rf;for(const op of this.outbox[k]||[])if(op.epoch===this.mediaEpoch)merged=this.patchFlat(merged,op.patch);
  this.last[k]=merged;if(!(this.outbox[k]?.length))this.keep(k);if(this.same(this.flat(k,LS.get(k,null)),merged))return;
- try{SYNC.receive(k,this.unflat(k,merged))}catch(e){console.warn('recv',k,e)}
+ try{SYNC.receive(k,this.clean(this.unflat(k,merged)))}catch(e){console.warn('recv',k,e)}
 };
 NET.push=function(k,v){
  if(!this.on||!this.last[k])return Promise.resolve();
@@ -3979,7 +3981,7 @@ const LGK={stage:'대사',log:'판정',chat:'잡담'};
 // one kept entry as a log row: who, body (html), verdict
 function lgRow(k,x){const r={t:+x.t||0,k,who:'',body:'',v:'',cls:''};
   if(k==='stage'){r.who=x.fx?'연출':x.who==='narr'?'나레이션':unitName(x.who)||x.name||'';r.body=esc(x.think?`（${x.text}）`:x.text);r.cls=x.fx?'fx':x.who==='narr'?'narr':x.think?'think':'';return r}
-  if(k==='chat'){r.who=x.name||'';r.cls=x.who==='gm'?'gm':'';r.body=x.roll?`${esc(x.text)} <span class="dice">${x.roll.map(n=>`<i>${n}<small>d${x.d}</small></i>`).join('')}${x.mod?`<em>${x.mod>0?'+':''}${x.mod}</em>`:''}<b>= ${x.total}</b></span>`:esc(x.text);return r}
+  if(k==='chat'){r.who=x.name||'';r.cls=x.who==='gm'?'gm':'';r.body=x.roll?`${esc(x.text)} <span class="dice">${x.roll.map(n=>`<i>${esc(n)}<small>d${esc(x.d)}</small></i>`).join('')}${x.mod?`<em>${x.mod>0?'+':''}${esc(x.mod)}</em>`:''}<b>= ${esc(x.total)}</b></span>`:esc(x.text);return r}
   r.who=x.who||'';if(x.kind==='text'){r.body=esc(x.text);r.cls='note';return r}
   r.v=x.fumble?'fum':x.crit?'crit':x.ok===true?'ok':x.ok===false?'no':'';
   r.body=`<span class="lab">${esc(x.label||'판정')}${x.tg?' → '+esc(x.tg):''}</span> <span class="dice">${(x.dice||[]).map(d=>`<i${d.r===x.hr?' class="hr"':''}>${d.r}<small>d${d.d}</small></i>`).join('')}${x.mod?`<em>${x.mod>0?'+':''}${x.mod}</em>`:''}${x.bond?`<em>유대+${x.bond}</em>`:''}<b>= ${x.total}</b></span>${r.v?`<span class="v ${r.v}">${{fum:'대실패',crit:'대성공',ok:'성공',no:'실패'}[r.v]}</span>`:''}${x.dl?`<span class="dl">vs ${x.dl}</span>`:''}${x.note?`<span class="nt">${esc(x.note)}</span>`:''}`;return r}
@@ -4033,7 +4035,7 @@ function chatSpeakers(){return[...(GM?[['gm','GM']]:[]),...pcs().map(c=>['c:'+c.
 function chatMe(){if(GM)return'gm';const id=myPcId();return id?'c:'+id:'spec'}// players speak as the hero they picked
 function chatName(){return USER||'관전자'}// chat speaks as the login ID; standing lines keep character names
 function chatHTML(m){const tm=new Date(m.t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
-  if(m.roll)return`<div class="cm roll"><b>${esc(m.name)}</b><time>${tm}</time><span class="lt"> ${esc(m.text)}</span><div class="lr">${m.roll.map(r=>`<span class="ld">${r}<small>d${m.d}</small></span>`).join('')}${m.mod?`<span class="lm">${m.mod>0?'+':''}${m.mod}</span>`:''}<span class="lto">= ${m.total}</span></div></div>`;
+  if(m.roll)return`<div class="cm roll"><b>${esc(m.name)}</b><time>${tm}</time><span class="lt"> ${esc(m.text)}</span><div class="lr">${m.roll.map(r=>`<span class="ld">${esc(r)}<small>d${esc(m.d)}</small></span>`).join('')}${m.mod?`<span class="lm">${m.mod>0?'+':''}${esc(m.mod)}</span>`:''}<span class="lto">= ${esc(m.total)}</span></div></div>`;
   return`<div class="cm${m.who==='gm'?' gm':''}"><b>${esc(m.name)}</b><time>${tm}</time><p>${esc(m.text)}</p></div>`}
 function chatSend(){const inp=$('#chatin');const t=inp.value.trim();if(!t)return;const who=chatMe();
   const msg={id:uid(),t:Date.now()+NET.skew,who,name:chatName(who),text:t};if(GM&&SEL)msg.at=SEL;// the GM's quoted lines come from the selected unit
