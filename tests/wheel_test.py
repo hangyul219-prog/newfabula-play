@@ -32,7 +32,7 @@ with sync_playwright() as p:
     pg.keyboard.press('ArrowDown');pg.wait_for_timeout(300);ok('info shows focused spell',pg.evaluate("()=>byId('axInfo').textContent===WHL.it[WHL.f].dataset.d"))
     pg.keyboard.press('Enter');pg.wait_for_timeout(400);ok('Enter picks spell 1',pg.evaluate("()=>AF.step+'/'+AF.opt")=='tgt/1',pg.evaluate("()=>AF.step+'/'+AF.opt"))
     pg.evaluate("()=>{AF.step='cmd';AF.res=null;renderAct()}");pg.wait_for_timeout(300)
-    pg.locator('.whl-tg input').uncheck();pg.wait_for_timeout(300);ok('toggle off → plain list',pg.locator('.whl').count()==0 and pg.locator('.actx .cmds .cmd').first.get_attribute('style') is None)
+    pg.locator('.whl-tg input').uncheck();pg.wait_for_timeout(300);ok('toggle off → plain list',pg.locator('.whl').count()==0 and pg.locator('.actx .cmds .cmd').first.evaluate('b=>b.style.transform')=='')
     pg.locator('.whl-tg input').check();pg.wait_for_timeout(300);ok('toggle on → wheel',pg.locator('.cmds.whl').count()==1 and pg.evaluate("()=>LS.get('fu.whl',false)")==True)
     pg.evaluate("()=>{applyTheme('ff');AF.step='cmd';renderAct()}");pg.wait_for_timeout(300);ok('ff theme untouched',pg.locator('.whl').count()==0)
     b.close()

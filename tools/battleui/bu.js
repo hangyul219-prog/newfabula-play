@@ -3,7 +3,9 @@
 const BU={
   desc:{atk:'장비한 무기를 골라 공격합니다.',spell:'배운 주문을 골라 시전합니다.',skill:'익힌 스킬을 골라 사용합니다.',guard:'방어 태세를 취합니다.',hinder:'대상을 방해합니다.',study:'대상을 살펴 정보를 알아봅니다.',obj:'목표를 이루기 위해 움직입니다.',item:'IP를 써서 소지품을 꺼냅니다.',other:'그 밖의 행동을 합니다.'},
   th(){return PM.theme()},
-  paint(e){if(!e)return;const t=this.th();if(t==='metaphor'){if(!e.style.getPropertyValue('--inkl'))PM.paint(e)}else if(t==='octo'&&!document.documentElement.style.getPropertyValue('--pm-page'))document.documentElement.style.setProperty('--pm-page',`url('${window.FU_CS_ART?.octo?.panel||''}')`)},
+  paint(e){if(!e)return;const t=this.th();if(t==='metaphor'){if(!e.style.getPropertyValue('--inkl')){PM.paint(e);e.style.setProperty('--mass',this.mass())}}else if(t==='octo'&&!document.documentElement.style.getPropertyValue('--pm-page'))document.documentElement.style.setProperty('--pm-page',`url('${window.FU_CS_ART?.octo?.panel||''}')`)},
+  // the torn ink mass behind the big Metaphor windows: seven strokes flattened into one mask, so a hover never re-blends them
+  _mass:'',mass(){if(this._mass)return this._mass;const W=700,H=900,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');[[0,0,1,.23],[1,.114,.89,.24],[2,.251,.97,.24],[3,.388,.91,.24],[4,.517,.99,.24],[0,.646,.88,.24],[1,.78,.93,.22]].forEach(([i,y,w,h])=>g.drawImage(PM._inkc[[620,300,i*13+3,.74].join()],0,y*H,w*W,h*H));return this._mass=`url(${c.toDataURL()})`},
   /* ---------- command window ---------- */
   act(){const ax=$('#modal .actx');if(!ax)return;const st=AF.res?'res':AF.step||'cmd';ax.dataset.bu=st;{const a=byId('arena')?.getBoundingClientRect();ax.style.setProperty('--at',Math.round(a?.top||0)+'px');ax.style.setProperty('--ar',Math.round(a?innerWidth-a.right:0)+'px')}this.paint(ax);
     let inf=byId('axInfo');if(st==='cmd'&&!inf){inf=document.createElement('div');inf.className='ax-info';inf.id='axInfo';inf.textContent=''}
@@ -18,11 +20,11 @@ const BU={
   on(b,q){if(!b||b.classList.contains('bu-on'))return;document.querySelectorAll('.actx .bu-on').forEach(x=>x.classList.remove('bu-on'));b.classList.add('bu-on');if(!q)SFX.play('tick');this.say(b);if(!q)b.scrollIntoView({block:'nearest'})},
   say(b){const i=byId('axInfo');if(i)i.textContent=b.dataset.ak?this.desc[b.dataset.ak]||'':b.dataset.d||''},
   wh(){const b=WHL.it?.[WHL.f];if(b)this.say(b)},
-  key(e){if(e.isComposing||e.ctrlKey||e.altKey||e.metaKey||WHL.L?.isConnected||e.target.matches?.('input,textarea,select')||byId('pm')||byId('title')||byId('pcpick'))return;const L=this.rows();if(!L.length)return;
+  key(e){if(e.isComposing||e.ctrlKey||e.altKey||e.metaKey||WHL.L?.isConnected||e.target.matches?.('input,textarea,select')||byId('pm')||byId('title')||byId('pcpick')||byId('audpop')||document.querySelector('[aria-modal="true"]'))return;const L=this.rows();if(!L.length)return;
     const i=L.findIndex(b=>b.classList.contains('bu-on'));if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();this.on(L[(i+(e.key==='ArrowDown'?1:-1)+L.length)%L.length])}
     else if(e.key==='Enter'&&!e.repeat&&L[i]){e.preventDefault();e.stopImmediatePropagation();L[i].click()}},
   /* ---------- scenery behind the archive and the hero select (same painter as the pause menu) ---------- */
-  cv:null,bg(host){if(!this.cv||this.cv.dataset.t!==this.th()||!this.cv._ok){this.cv=document.createElement('canvas');this.cv.className='pm-gl bu-gl';this.cv.dataset.t=this.th();host.prepend(this.cv);this.cv._ok=1;this.run()}else host.prepend(this.cv)},
+  cv:null,bg(host){if(!this.cv||this.cv.dataset.t!==this.th()||!this.cv._ok){if(this.mine){PMGL.stop();this.mine=false}this.cv=document.createElement('canvas');this.cv.className='pm-gl bu-gl';this.cv.dataset.t=this.th();host.prepend(this.cv);this.cv._ok=1;this.run()}else host.prepend(this.cv)},
   run(){const c=this.cv;if(!c?.isConnected)return;if(byId('pm')||byId('vr'))return;if(c._used){const n=document.createElement('canvas');n.className=c.className;n.dataset.t=this.th();n._ok=1;c.replaceWith(n);this.cv=n}this.cv._used=1;let ok=false;try{ok=this.th()==='octo'?this.map(this.cv):PMGL.start(this.cv,this.th())!==false}catch(e){}this.cv.parentNode.classList.toggle('no-gl',!ok);this.mine=ok&&this.th()!=='octo'},
   tick(){if(this.cv&&!this.cv.isConnected){if(this.mine&&!byId('pm')&&!byId('vr'))PMGL.stop();this.cv=null;this.mine=false}else if(this.cv&&this.mine&&!PMGL.on&&!byId('pm')&&!byId('vr'))this.run()},
   // Octopath's menus lie on an old travel map: painted once by a shader (coast, sea lines, ridges, woods, rivers), kept as a picture
@@ -59,7 +61,10 @@ void main(){vec2 r=vec2(1600.,900.),q=gl_FragCoord.xy;q.y=r.y-q.y;vec2 p=q/r.y*2
   rail(){const{H,F}=roster(),nt=nextTurn(),ac=P.combat.acted,one=(u,s)=>{const dn=u.hp<=0,ad=!!ac[u.k],f=u.face||u.img||'';return`<i class="oi ${s}${dn?' dn':ad?' ad':nt===(s==='h'?'pc':'npc')?' nw':''}" data-sel="${esc(u.k)}" title="${esc(u.name)} · ${dn?'전투불능':ad?'행동함':'행동 전'}"><span${f?` data-img="${esc(f)}"`:''}>${f?'':esc((u.name||'?')[0])}</span></i>`};
     if(!H.length&&!F.length)return'';const L=u=>u.hp>0&&!ac[u.k];return`<div class="bu-ord"><small>${H.filter(L).length}</small>${H.map(u=>one(u,'h')).join('')}<b></b>${F.map(u=>one(u,'f')).join('')}<small>${F.filter(L).length}</small></div>`},
   /* ---------- the COMMAND prompt never sits on a hero's card ---------- */
-  place(){const p=byId('gf-act');if(!p)return;p.style.setProperty('--lift','0px');const a=p.getBoundingClientRect(),R=[...document.querySelectorAll('.bands>.band')].map(b=>b.getBoundingClientRect()).filter(r=>r.width);let up=0;if(R.length){const l=Math.min(...R.map(r=>r.left)),r=Math.max(...R.map(r=>r.right)),t=Math.min(...R.map(r=>r.top));if(l<a.right+12&&r>a.left&&t<a.bottom+8)up=a.bottom-t+16}
+  // a big party or a big enemy group shrinks to what the field can hold
+  fit(){const a=byId('arena'),b=a?.querySelector('.bands'),o=a?.querySelector('.bu-ord');if(b?.offsetHeight){const r=Math.min((a.clientHeight-100)/b.offsetHeight/(GF.on?1:.78),(a.clientWidth-30)/(getComputedStyle(b).flexDirection==='row'?[...b.children].reduce((n,x)=>n+x.offsetWidth+10,0):b.offsetWidth));b.style.setProperty('--bs',Math.max(.4,Math.min(1,r)).toFixed(3))}
+    if(o?.offsetWidth){const m=PM.theme()==='octo'&&innerWidth>innerHeight?a.clientWidth*.42:a.clientWidth-24;o.style.setProperty('--os',Math.max(.4,Math.min(1,m/o.offsetWidth)).toFixed(3))}},
+  place(){this.fit();const p=byId('gf-act');if(!p)return;p.style.setProperty('--lift','0px');const a=p.getBoundingClientRect(),R=[...document.querySelectorAll('.bands>.band')].map(b=>b.getBoundingClientRect()).filter(r=>r.width);let up=0;if(R.length){const l=Math.min(...R.map(r=>r.left)),r=Math.max(...R.map(r=>r.right)),t=Math.min(...R.map(r=>r.top));if(l<a.right+12&&r>a.left&&t<a.bottom+8)up=a.bottom-t+16}
     p.style.setProperty('--lift',Math.round(up)+'px')},
   /* ---------- character window ---------- */
   open:new Set(GM?['adj','more']:[]),
@@ -101,7 +106,10 @@ void main(){vec2 r=vec2(1600.,900.),q=gl_FragCoord.xy;q.y=r.y-q.y;vec2 p=q/r.y*2
  unitPanel=u=>BU.panel(u);
  const dh=dockHTML;dockHTML=function(){return BU.dock(dh.apply(this,arguments))};
  const hh=hudHTML;hudHTML=function(){return hh.apply(this,arguments).replace('<div class="h-right">',()=>BU.rail()+'<div class="h-right">')};
- const rc=renderCombat;renderCombat=function(){const r=rc.apply(this,arguments);{const d=byId('dock');BU.paint(d);if(d)hydrate(d)}BU.paint(byId('hud'));BU.place();return r};
+ const rc=renderCombat;renderCombat=function(){// a sync from another window redraws the panel: a number being typed there survives it
+  const f=document.activeElement,k=f?.closest?.('#dock .bp-amt')&&f.id.slice(2),v=k&&[byId('n-'+k)?.value,byId('t-'+k)?.value],id=f?.id,r=rc.apply(this,arguments);
+  if(k){const n=byId('n-'+k),t=byId('t-'+k);if(n&&n!==f){n.value=v[0];if(t)t.value=v[1];byId(id)?.focus({preventScroll:true})}}
+  {const d=byId('dock');BU.paint(d);if(d){hydrate(d);d.classList.toggle('tall',GF.on&&d.scrollHeight>innerHeight*.82)}}BU.paint(byId('hud'));BU.place();return r};
  addEventListener('resize',()=>BU.place());
  const gp=GF.prompt;GF.prompt=function(){const had=byId('gf-act'),r=gp.apply(this,arguments),n=byId('gf-act');if(n&&!had){BU.paint(n);BU.place()}return r};
  const gt=GF.tick;GF.tick=function(){const r=gt.apply(this,arguments),f=byId('gf-feed');if(f?.querySelector('.cf[data-img]:not([style])')){BU.paint(f);hydrate(f)}else if(f)BU.paint(f);return r};

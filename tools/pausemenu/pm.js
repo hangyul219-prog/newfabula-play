@@ -16,11 +16,16 @@ const PM={sub:false,list:[],
       <div class="pm-b hp"><small>HP</small><i><s style="width:${p(u.hp,u.max)}%"></s></i><b>${+u.hp||0}<em>/${+u.max||0}</em></b></div>
       <div class="pm-b mp"><small>MP</small><i><s style="width:${p(u.mp,u.maxMp)}%"></s></i><b>${+u.mp||0}<em>/${+u.maxMp||0}</em></b></div></div>`).join('')},
   // brush-stroke masks for the painted cards: bristles run along x, the tip dries out. drawn once, kept
-  _ink:{},ink(w,h,sd,dry){const k=[w,h,sd,dry].join();if(this._ink[k])return this._ink[k];const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),d=g.createImageData(w,h),
-      h2=(x,y)=>{const v=Math.sin(x*127.1+y*311.7+sd*74.7)*43758.5453;return v-Math.floor(v)},n=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return(h2(i,j)*(1-a)+h2(i+1,j)*a)*(1-b)+(h2(i,j+1)*(1-a)+h2(i+1,j+1)*a)*b},st=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
-    for(let y=0;y<h;y++){const v=y/h*2-1;for(let x=0;x<w;x++){const u=x/w,b=n(u*2.2,v*11+20)*.42+n(u*4+9,v*30+50)*.33+n(u*7+3,v*74+90)*.25,side=1-st(.86,.93,Math.abs(v)+(n(u*5,v>0?7:3)-.5)*.16+(n(u*22,v>0?17:13)-.5)*.05),
-        e=dry*Math.pow(u,4.2)*1.05-.12+(u>.97?(u-.97)*22:0),hd=st(.012,.030,u+(n(v*4+30,2)-.5)*.035+(n(v*24+30,5)-.5)*.022);d.data[(y*w+x)*4+3]=255*side*st(e-.055,e+.055,b)*hd}}
-    g.putImageData(d,0,0);return this._ink[k]=`url(${c.toDataURL()})`},
+  _ink:{},_inkc:{},ink(w,h,sd,dry){const k=[w,h,sd,dry].join();if(this._ink[k])return this._ink[k];const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),d=g.createImageData(w,h),
+      // lattice values are looked up, and what depends on the row or the column alone is worked out once per row / column
+      M=new Map(),h2=(x,y)=>{const q=x*4096+y;let v=M.get(q);if(v===undefined){v=Math.sin(x*127.1+y*311.7+sd*74.7)*43758.5453;v-=Math.floor(v);M.set(q,v)}return v},ss=a=>a*a*(3-2*a),
+      n=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),a=ss(x-i),b=ss(y-j);return(h2(i,j)*(1-a)+h2(i+1,j)*a)*(1-b)+(h2(i,j+1)*(1-a)+h2(i+1,j+1)*a)*b},st=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},
+      row=(f,y)=>{const o=new Float32Array(w),j=Math.floor(y),b=ss(y-j);let pi=NaN,A=0,B=0;for(let x=0;x<w;x++){const q=f(x/w),i=Math.floor(q);if(i!==pi){pi=i;A=h2(i,j)*(1-b)+h2(i,j+1)*b;B=h2(i+1,j)*(1-b)+h2(i+1,j+1)*b}const a=ss(q-i);o[x]=A*(1-a)+B*a}return o},
+      up=new Float32Array(w),dn=new Float32Array(w),E=new Float32Array(w);
+    for(let x=0;x<w;x++){const u=x/w;up[x]=(n(u*5,3)-.5)*.16+(n(u*22,13)-.5)*.05;dn[x]=(n(u*5,7)-.5)*.16+(n(u*22,17)-.5)*.05;E[x]=dry*Math.pow(u,4.2)*1.05-.12+(u>.97?(u-.97)*22:0)}
+    for(let y=0;y<h;y++){const v=y/h*2-1,a=row(u=>u*2.2,v*11+20),b=row(u=>u*4+9,v*30+50),e2=row(u=>u*7+3,v*74+90),sh=(n(v*4+30,2)-.5)*.035+(n(v*24+30,5)-.5)*.022,av=Math.abs(v),ed=v>0?dn:up;
+      for(let x=0;x<w;x++)d.data[(y*w+x)*4+3]=255*(1-st(.86,.93,av+ed[x]))*st(E[x]-.055,E[x]+.055,a[x]*.42+b[x]*.33+e2[x]*.25)*st(.012,.030,x/w+sh)}
+    g.putImageData(d,0,0);this._inkc[k]=c;return this._ink[k]=`url(${c.toDataURL()})`},
   paint(m,v){if(this.theme()!=='metaphor')return;if(v)m.style.setProperty('--inkw',this.ink(1000,150,47,.62));for(let i=0;i<5;i++)m.style.setProperty('--ink'+i,this.ink(620,300,i*13+3,.74));m.style.setProperty('--inkl',this.ink(1100,96,71,.8));m.style.setProperty('--inks',this.ink(240,280,29,.30))},
   back(){return'<canvas class="pm-gl" aria-hidden="true"></canvas>'},// painted by PMGL; without WebGL the theme's plain gradient shows
   html(){const t=this.theme(),pc=CH[myPcId()],art=pc&&(pc.stand?.[0]?.img||pc.full||'');
