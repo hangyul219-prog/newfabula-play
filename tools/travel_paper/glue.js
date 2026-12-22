@@ -35,7 +35,7 @@ function tpSkin(){const t=document.documentElement.dataset.theme;return t==='ff'
 {const _at=applyTheme;applyTheme=function(){const r=_at.apply(this,arguments);TP.ctl?.setSkin(tpSkin());return r}}
 // the paper view is off while the GM places a pin or draws a route (those need the flat map)
 function tpActive(){return TP.on&&!!P.map.img&&V.mode!=='pin'&&V.mode!=='route'}
-function tpData(url){const M=P.map;return{img:url,pins:(M.pins||[]).filter(p=>GM||!p.hidden),routes:(M.routes||[]).map(r=>({id:r.id,pts:r.pts,prog:r.prog||0})),party:M.party,objs:M.objs||[],activeRoute:V.route||null}}
+function tpData(url){const M=P.map;return{img:url,pins:(M.pins||[]).filter(p=>GM||!p.hidden),routes:(M.routes||[]).map(r=>({id:r.id,pts:r.pts,prog:r.prog||0})),party:M.party,objs:M.objs||[],activeRoute:V.route||null,wx:M.wx||'none',walk:TP.walk||[]}}
 async function tpSync(){
   const w=$('.mapwrap');tpBar();
   const entering=!TP.wasMap;TP.wasMap=true;
@@ -100,7 +100,7 @@ function tpHoist(sel,anchor){const w=$('.mapwrap');if(!w||!TP.ctl||!TP.host?.isC
       if(Math.abs(x-lx)>=.5){lx=x;el.style.left=x+'px'}
       if(Math.abs(y-ly)>=.5){ly=y;el.style.top=y+'px'}
       raf=requestAnimationFrame(go)};go()}}
-function tpAnchorFor(k){const[t0,id]=String(k||'').split(':'),tk=t0==='c'&&P.map.toks?.find(x=>x.cid===id);return tk?{x:tk.x,y:tk.y}:'car'}
+function tpAnchorFor(k){const[t0,id]=String(k||'').split(':'),tk=t0==='c'&&P.map.toks?.find(x=>x.cid===id);return tk?{x:tk.x,y:tk.y}:t0==='c'?{walker:id}:'car'}
 {const _ms=mapSay;mapSay=function(m,q){const r=_ms.apply(this,arguments);if(tpActive())tpHoist('.mapsay:not(.skhost)',tpAnchorFor(m.at||m.who));return r}}
 {const _sk=skShow;skShow=function(c,p){const r=_sk.apply(this,arguments);if(tpActive()&&!byId('arena'))tpHoist('.skhost',tpAnchorFor('c:'+c.id));return r}}
 /*/tpaper*/

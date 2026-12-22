@@ -28,35 +28,39 @@ const BU={
   run(){const c=this.cv;if(!c?.isConnected)return;if(byId('pm')||byId('vr'))return;if(c._used){const n=document.createElement('canvas');n.className=c.className;n.dataset.t=this.th();n._ok=1;c.replaceWith(n);this.cv=n}this.cv._used=1;let ok=false;try{ok=this.th()==='octo'?this.map(this.cv):PMGL.start(this.cv,this.th())!==false}catch(e){}this.cv.parentNode.classList.toggle('no-gl',!ok);this.mine=ok&&this.th()!=='octo'},
   tick(){if(this.cv&&!this.cv.isConnected){if(this.mine&&!byId('pm')&&!byId('vr'))PMGL.stop();this.cv=null;this.mine=false}else if(this.cv&&this.mine&&!PMGL.on&&!byId('pm')&&!byId('vr'))this.run()},
   // Octopath's menus lie on an old travel map: painted once by a shader (coast, sea lines, ridges, woods, rivers), kept as a picture
-  _map:null,map(cv){const W=1600,H=900;cv.width=W;cv.height=H;const g2=cv.getContext('2d');if(this._map){g2.drawImage(this._map,0,0);return true}
-    const c=document.createElement('canvas');c.width=W;c.height=H;const gl=c.getContext('webgl',{antialias:false,depth:false,preserveDrawingBuffer:true});if(!gl)return false;
+  _map:null,map(cv){const W=1600,H=900;cv.width=W;cv.height=H;this._map??=this.mapArt(W,H);if(!this._map)return false;cv.getContext('2d').drawImage(this._map,0,0);return true},
+  // seed = another continent; frame = the gilt border; data = instead of the picture, what the land is (r: distance to the shore, g: woods, b: mountains)
+  mapArt(W,H,{seed=0,frame=1,data=0,peaks=.52,sea=.6}={}){let G=this._mg;if(!G||G.gl.isContextLost()){const c=document.createElement('canvas'),gl=c.getContext('webgl',{antialias:false,depth:false,preserveDrawingBuffer:true});if(!gl)return null;G=this._mg={c,gl}}
+    // one painter for every map, let go a while after the last one
+    clearTimeout(this._mgT);this._mgT=setTimeout(()=>{this._mg=null;gl.getExtension('WEBGL_lose_context')?.loseContext()},20000);const{c,gl}=G;c.width=W;c.height=H;if(!G.p){
     const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o},p=gl.createProgram();
-    gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`precision highp float;
+    gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`precision highp float;uniform vec2 R,S;uniform float FR,DT,MT,SL;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float F(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return s;}
-float L(vec2 p){return F(p*1.15+vec2(F(p*1.7+3.),F(p*1.7+9.))*.8+vec2(4.2,1.7))-.60+.10*sin(p.x*1.3+.6);}
-void main(){vec2 r=vec2(1600.,900.),q=gl_FragCoord.xy;q.y=r.y-q.y;vec2 p=q/r.y*2.2;float g=F(q*.35),g2=F(q*.018);
+float L(vec2 p){p+=S;return F(p*1.15+vec2(F(p*1.7+3.),F(p*1.7+9.))*.8+vec2(4.2,1.7))-SL+.10*sin(p.x*1.3+.6);}
+void main(){vec2 r=vec2(900.*R.x/R.y,900.),q=gl_FragCoord.xy*900./R.y;q.y=r.y-q.y;vec2 p=q/r.y*2.2;float g=F(q*.35),g2=F(q*.018);
+ if(DT>.5){float dl=L(p);gl_FragColor=vec4(clamp(dl*2.+.5,0.,1.),F(p*2.6+40.+S),clamp(F(p*1.35+70.+S)-MT+.5,0.,1.),1.);return;}
  float l=L(p),e=.004,gr=length(vec2(L(p+vec2(e,0))-l,L(p+vec2(0,e))-l))/e,d=l/max(gr,.25);// signed distance to the shore
  vec3 sea=mix(vec3(.60,.66,.58),vec3(.50,.60,.57),smoothstep(0.,-.35,d)),lnd=mix(vec3(.86,.77,.55),vec3(.74,.62,.40),F(p*3.+20.));vec3 c;
  if(d<0.){c=sea;float w=.5+.5*sin(-d*170.+F(p*9.)*2.);c-=.13*smoothstep(.72,.95,w)*smoothstep(-.10,-.012,d);c-=.05*smoothstep(.80,.98,.5+.5*sin(q.y*.32+F(p*5.)*9.))*smoothstep(-.10,-.2,d);}
- else{c=lnd;float wd=F(p*2.6+40.);
+ else{c=lnd;float wd=F(p*2.6+40.+S);
   // woods: small round crowns
   vec2 tc=q/13.;tc.x+=.5*mod(floor(tc.y),2.);vec2 ti=floor(tc),tf=fract(tc)-.5+(vec2(h(ti),h(ti+9.))-.5)*.4;float td=length(tf*vec2(1.,1.15));if(wd>.53&&d>.03){float k=smoothstep(.46,.38,td);vec3 tr=mix(vec3(.42,.50,.27),vec3(.64,.66,.38),smoothstep(.3,-.3,tf.y+tf.x*.5));c=mix(c,mix(vec3(.27,.27,.14),tr,smoothstep(.44,.30,td)),k*.85);}
   // ranges: inked peaks, lit from the left, nearer rows over farther ones
-  float C=30.;for(int j=-1;j<=2;j++)for(int i=-1;i<=1;i++){vec2 id=floor(q/vec2(C,C*.62))+vec2(i,j);vec2 o=(id+.5+(vec2(h(id+3.),h(id+5.))-.5)*.7)*vec2(C,C*.62);vec2 op=o/r.y*2.2;float m=F(op*1.35+70.)-.52+.25*(h(id+1.)-.5)*.3;if(m>0.&&L(op)>.05){float s=C*(.62+m*3.5);vec2 u=(q-o)/s;float x=u.x+.10*(n(q*.12+id)-.5),y=-u.y;float t=1.-abs(x)*1.35-y;// under the ridge line
+  float C=30.;for(int j=-1;j<=2;j++)for(int i=-1;i<=1;i++){vec2 id=floor(q/vec2(C,C*.62))+vec2(i,j);vec2 o=(id+.5+(vec2(h(id+3.),h(id+5.))-.5)*.7)*vec2(C,C*.62);vec2 op=o/r.y*2.2;float m=F(op*1.35+70.+S)-MT+.25*(h(id+1.)-.5)*.3;if(m>0.&&L(op)>.05){float s=C*(.62+m*3.5);vec2 u=(q-o)/s;float x=u.x+.10*(n(q*.12+id)-.5),y=-u.y;float t=1.-abs(x)*1.35-y;// under the ridge line
      if(t>0.&&y>-.12){float sd=step(0.,x-.16*(n(vec2(y*6.,id.x*3.))-.5));vec3 k=mix(vec3(.88,.78,.57),vec3(.55,.42,.27),sd);k-=.16*sd*step(.5,fract((x*.8+y)*7.));k=mix(k,lnd,smoothstep(.12,-.12,y));k=mix(vec3(.26,.17,.10),k,smoothstep(0.,.10,t));c=k;}}}
   // rivers
-  float rv=abs(F(p*1.6+90.)-.5);float rw=smoothstep(.007,.002,rv)*step(F(p*1.35+70.),.55);c=mix(c,vec3(.42,.55,.55),rw*.9);}
+  float rv=abs(F(p*1.6+90.+S)-.5);float rw=smoothstep(.007,.002,rv)*step(F(p*1.35+70.+S),.55);c=mix(c,vec3(.42,.55,.55),rw*.9);}
  c=mix(vec3(.27,.17,.09),c,smoothstep(.0035,.0075,abs(d)));c=mix(c,vec3(.45,.32,.18),.35*smoothstep(.05,0.,d)*step(0.,d));
  // rhumb lines, paper, folds, burnt edge
  vec2 z=p-vec2(2.95,1.42);float a=atan(z.y,z.x)/6.2832*32.;c=mix(c,vec3(.33,.21,.11),.22*smoothstep(1.3,.2,abs(fract(a+.5)-.5)/32.*6.2832*length(z)*r.y/2.2)*step(.09,length(z)));
  float ro=length(z);c=mix(c,vec3(.33,.21,.11),.8*(smoothstep(.004,.001,abs(ro-.20))+smoothstep(.003,.001,abs(ro-.215))));float st=ro/(.055+.16*pow(abs(cos(atan(z.y,z.x)*4.)),26.)*(.55+.45*step(.5,abs(cos(atan(z.y,z.x)*2.)))));c=mix(c,mix(vec3(.62,.22,.13),vec3(.93,.85,.64),step(0.,sin(atan(z.y,z.x)*8.))),smoothstep(1.02,.98,st));
  c*=.86+.26*g;c*=.90+.22*g2;c*=mix(1.,.93,smoothstep(.006,0.,abs(fract(q.x/533.)-.5)));vec2 v=q/r-.5;c*=1.-1.0*pow(length(v*vec2(1.,1.05)),2.6);c=mix(c,c*vec3(1.05,.95,.78),.5);
  // gilt border
- vec2 b=min(q,r-q);float k=min(b.x,b.y);if(k<26.){float t=q.x+q.y,s=sin((b.x<b.y?q.y:q.x)*.42+k*.55);vec3 au=mix(vec3(.36,.22,.07),vec3(.98,.84,.46),smoothstep(-.6,.9,s)*sin(clamp(k/26.,0.,1.)*3.1416));c=mix(au,vec3(.16,.09,.04),smoothstep(22.5,24.,k));}
- gl_FragColor=vec4(c,1.);}`));gl.linkProgram(p);gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const l=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);gl.viewport(0,0,W,H);gl.drawArrays(gl.TRIANGLES,0,3);
-    const m=document.createElement('canvas');m.width=W;m.height=H;m.getContext('2d').drawImage(c,0,0);gl.getExtension('WEBGL_lose_context')?.loseContext();this._map=m;g2.drawImage(m,0,0);return true},
+ vec2 b=min(q,r-q);float k=min(b.x,b.y);if(FR>.5&&k<26.){float t=q.x+q.y,s=sin((b.x<b.y?q.y:q.x)*.42+k*.55);vec3 au=mix(vec3(.36,.22,.07),vec3(.98,.84,.46),smoothstep(-.6,.9,s)*sin(clamp(k/26.,0.,1.)*3.1416));c=mix(au,vec3(.16,.09,.04),smoothstep(22.5,24.,k));}
+ gl_FragColor=vec4(c,1.);}`));gl.linkProgram(p);G.p=p}const p=G.p;gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const l=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);gl.viewport(0,0,W,H);const U=(n,...v)=>gl['uniform'+v.length+'f'](gl.getUniformLocation(p,n),...v);U('R',W,H);U('S',seed*3.17%23,seed*5.71%19);U('FR',frame);U('DT',data);U('MT',peaks);U('SL',sea);gl.drawArrays(gl.TRIANGLES,0,3);
+    const m=document.createElement('canvas');m.width=W;m.height=H;m.getContext('2d').drawImage(c,0,0);return m},
   /* ---------- turn rail: every fighter's face, lit until it has acted this round ---------- */
   rail(){const{H,F}=roster(),nt=nextTurn(),ac=P.combat.acted,one=(u,s)=>{const dn=u.hp<=0,ad=!!ac[u.k],f=u.face||u.img||'';return`<i class="oi ${s}${dn?' dn':ad?' ad':nt===(s==='h'?'pc':'npc')?' nw':''}" data-sel="${esc(u.k)}" title="${esc(u.name)} · ${dn?'전투불능':ad?'행동함':'행동 전'}"><span${f?` data-img="${esc(f)}"`:''}>${f?'':esc((u.name||'?')[0])}</span></i>`};
     if(!H.length&&!F.length)return'';const L=u=>u.hp>0&&!ac[u.k];return`<div class="bu-ord"><small>${H.filter(L).length}</small>${H.map(u=>one(u,'h')).join('')}<b></b>${F.map(u=>one(u,'f')).join('')}<small>${F.filter(L).length}</small></div>`},

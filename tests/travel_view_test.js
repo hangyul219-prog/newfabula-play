@@ -58,6 +58,7 @@ const view = (pg) => pg.evaluate(() => ({ ctl: TP.ctl.view, ui: document.querySe
   await pl.evaluate(() => { tab = 'map'; render(); }); await pl.waitForTimeout(1200); await pl.evaluate(() => TP.ctl.step(3));
   ok('re-entering the tab keeps first person', (await view(pl)).ctl === 'first', await view(pl));
   // GM placing forces the overview, then gives the GM their own view back (and does not overwrite the saved pick)
+  await gm.click('.tl-edbtn'); await gm.waitForTimeout(300);   // the drawing tools are folded behind 「지도 편집」
   await gm.click('.tpbar [data-tp="edit"]'); await gm.waitForTimeout(200);
   g = await view(gm); ok('placing switches to above', g.ctl === 'over' && g.saved === 'third', g);
   await gm.click('.tpbar [data-tp="edit"]'); await gm.waitForTimeout(200);

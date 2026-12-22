@@ -861,6 +861,7 @@ void main() {
   if ( uAo.x > 0.0 ) col *= mix( uAoTint, vec3( 1.0 ), mix( contactAO( vUv, texel ), 1.0, smoothstep( 2.0, 8.0, c ) ) );
   // light falloff across the frame (world space, so every material gets it): brighter / warmer toward the key side
   float t = clamp( dot( wp - uFocusW, uRight ) / uFallR, -1.0, 1.0 );
+  if ( depth > 0.99999 ) t = clamp( ( vUv.x - 0.5 ) * 2.0, -1.0, 1.0 );   // open sky: spread over the frame, or it flips sides in a hard line
   col *= ( 1.0 - uFall.x * t ) * vec3( 1.0 - uFall.y * 0.5 * t, 1.0, 1.0 + uFall.y * t );
   // silhouette depth line: this pixel is in front of something much further away nearby -> slightly darker
   if ( uFall.z > 0.0 ) {
