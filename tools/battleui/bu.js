@@ -98,6 +98,27 @@ void main(){vec2 r=vec2(900.*R.x/R.y,900.),q=gl_FragCoord.xy*900./R.y;q.y=r.y-q.
   dock(h){if(!GM)return h;const t=document.createElement('template');t.innerHTML=h;const T=t.content.querySelector('.tools [data-act="endround"]')?.closest('.tools');if(!T)return h;
     const main=['bstart','initroll','endround','newfoe'].map(a=>T.querySelector(`[data-act="${a}"]`)).filter(Boolean),rest=[...T.children].filter(x=>!main.includes(x)&&x.id!=='addpc'),d=document.createElement('details');d.className='bp-more';d.dataset.bu='more';if(this.open.has('more'))d.setAttribute('open','');d.innerHTML='<summary>그 밖의 도구</summary><div class="bp-in tools"></div>';d.lastChild.append(...rest);
     T.replaceChildren(...[T.querySelector('#addpc')].filter(Boolean),...main,d);return t.innerHTML},
+  /* ---------- the character window goes up and down ---------- */
+  // height is kept per browser as a share of the screen; never taller than its contents or so tall that the field disappears
+  dk:{lo:.28,get(){let v=NaN;try{v=parseFloat(localStorage.getItem('fu.dockh'))}catch(e){}return v>0&&v<1?v:this.lo},
+    on(){const c=document.documentElement.classList;return!c.contains('gf')&&!c.contains('mob')&&!!byId('dkbar')},
+    lim(){const d=byId('dock'),v=byId('view'),st=d.scrollTop,h=d.style.height;d.style.setProperty('height','auto','important');const full=d.scrollHeight+d.offsetHeight-d.clientHeight;h?d.style.height=h:d.style.removeProperty('height');d.scrollTop=st;
+      const top=Math.max(120,v.clientHeight-200-byId('dkbar').offsetHeight),min=Math.min(90,top);return{min,max:Math.max(min,Math.min(top,full))}},
+    set(px,save=true){const L=this.lim();px=Math.max(L.min,Math.min(L.max,px));document.documentElement.style.setProperty('--dh',Math.round(px)+'px');const b=byId('dkbar');b.classList.toggle('dk-top',px>=L.max-1);b.classList.toggle('dk-low',px<=L.min+1);b.setAttribute('aria-valuenow',Math.round(px/innerHeight*100));if(save)try{localStorage.setItem('fu.dockh',(px/innerHeight).toFixed(4))}catch(e){}
+      cancelAnimationFrame(this.r);this.r=requestAnimationFrame(()=>BU.place())},
+    fit(){if(this.on())this.set(this.get()*innerHeight,false)},
+    mount(){const d=byId('dock');if(!d||byId('dkbar'))return;const b=document.createElement('div');b.id='dkbar';b.tabIndex=0;b.title='끌거나 휠을 굴려 창을 올리고 내려요. 누르면 끝까지 올라가거나 내려가요';b.setAttribute('role','separator');b.setAttribute('aria-orientation','horizontal');b.setAttribute('aria-label','캐릭터 창 높이');b.innerHTML='<i></i>';d.before(b);
+      b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();b.setPointerCapture(e.pointerId);const y=e.clientY,h=d.offsetHeight;let mv=false;b.classList.add('drag');
+        const go=q=>{if(Math.abs(q.clientY-y)>3)mv=true;if(mv)this.set(h+y-q.clientY)},end=q=>{b.removeEventListener('pointermove',go);b.removeEventListener('pointerup',end);b.removeEventListener('pointercancel',end);b.classList.remove('drag');if(!mv&&q.type==='pointerup'){const L=this.lim(),lo=this.lo*innerHeight;this.set(d.offsetHeight>=L.max-2?lo:L.max)}};
+        b.addEventListener('pointermove',go);b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end)});
+      b.addEventListener('keydown',e=>{const k={ArrowUp:40,ArrowDown:-40}[e.key];if(k){e.preventDefault();e.stopPropagation();this.set(d.offsetHeight+k)}});
+      const wh=e=>{if(!this.on()||e.ctrlKey||!e.deltaY)return;const dy=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?200:1),now=Date.now();
+        if(e.currentTarget===d){for(let n=e.target;n&&n!==d;n=n.parentElement)if(n.scrollHeight>n.clientHeight+2&&/auto|scroll/.test(getComputedStyle(n).overflowY)&&(dy>0?n.scrollTop+n.clientHeight<n.scrollHeight-1:n.scrollTop>0))return;
+          if(document.activeElement?.type==='number'&&document.activeElement===e.target)return;
+          if(dy<0&&d.scrollTop>0){this.st=now;return}if(dy<0&&now-(this.st||0)<220){this.st=now;e.preventDefault();return}
+          if(dy>0&&d.offsetHeight>=this.lim().max-1)return}
+        e.preventDefault();this.set(d.offsetHeight+Math.max(-90,Math.min(90,dy))*.7)};
+      this.fit();b.addEventListener('wheel',wh,{passive:false});d.addEventListener('wheel',wh,{passive:false})}},
   /* ---------- sound ---------- */
   audio(){const p=byId('audpop');if(!p)return;p.classList.add('bu-aud');this.paint(p);p.insertAdjacentHTML('afterbegin','<header class="bu-ttl"><b>SOUND</b><small>소리</small></header>');const set=r=>r.style.setProperty('--v',+r.value);p.querySelectorAll('input[type=range]').forEach(set);p.addEventListener('input',e=>{if(e.target.type==='range'){set(e.target)}})},
 };
@@ -113,8 +134,8 @@ void main(){vec2 r=vec2(900.*R.x/R.y,900.),q=gl_FragCoord.xy*900./R.y;q.y=r.y-q.
  const rc=renderCombat;renderCombat=function(){// a sync from another window redraws the panel: a number being typed there survives it
   const f=document.activeElement,k=f?.closest?.('#dock .bp-amt')&&f.id.slice(2),v=k&&[byId('n-'+k)?.value,byId('t-'+k)?.value],id=f?.id,r=rc.apply(this,arguments);
   if(k){const n=byId('n-'+k),t=byId('t-'+k);if(n&&n!==f){n.value=v[0];if(t)t.value=v[1];byId(id)?.focus({preventScroll:true})}}
-  {const d=byId('dock');BU.paint(d);if(d){hydrate(d);d.classList.toggle('tall',GF.on&&d.scrollHeight>innerHeight*.82)}}BU.paint(byId('hud'));BU.place();return r};
- addEventListener('resize',()=>BU.place());
+  {const d=byId('dock');BU.paint(d);if(d){hydrate(d);d.classList.toggle('tall',GF.on&&d.scrollHeight>innerHeight*.82);BU.dk.mount();if(!document.documentElement.style.getPropertyValue('--dh'))BU.dk.fit()}}BU.paint(byId('hud'));BU.place();return r};
+ addEventListener('resize',()=>{BU.dk.fit();BU.place()});
  const gp=GF.prompt;GF.prompt=function(){const had=byId('gf-act'),r=gp.apply(this,arguments),n=byId('gf-act');if(n&&!had){BU.paint(n);BU.place()}return r};
  const gt=GF.tick;GF.tick=function(){const r=gt.apply(this,arguments),f=byId('gf-feed');if(f?.querySelector('.cf[data-img]:not([style])')){BU.paint(f);hydrate(f)}else if(f)BU.paint(f);return r};
  const rn=renderNpc;renderNpc=function(){const r=rn.apply(this,arguments),v=$('#view'),a=v?.querySelector('.arc');if(a){a.classList.add('bu-arc');BU.paint(a);BU.bg(a);v.style.setProperty('--bt',Math.round(v.getBoundingClientRect().top)+'px');const n=a.querySelector('.nd:not(.empty)'),art=n?.querySelector('.nd-art');if(art){const w=document.createElement('div');w.className='bu-nd';while(art.nextSibling)w.append(art.nextSibling);n.append(w)}}return r};
