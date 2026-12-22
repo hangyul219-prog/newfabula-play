@@ -51,7 +51,6 @@ with sync_playwright() as p:
         ok(f'view {v}', pg.evaluate("()=>TP.ctl.view") == v)
     pg.click('.tpbar [data-v="over"]'); pg.evaluate("()=>TP.ctl.step(2)")
     # GM placing: pick a kind, click the page -> a new object stands up and is saved; move / size / remove
-    pg.click('.tl-edbtn'); pg.wait_for_timeout(300)   # the drawing tools are folded behind 「지도 편집」
     pg.click('.tpbar [data-tp="edit"]'); pg.wait_for_timeout(300)
     ok('placing panel open', pg.evaluate("()=>!!document.querySelector('.tpedit .tpk')"))
     pg.click('.tpedit [data-tpc="settle"]'); pg.click('.tpedit [data-tpk="village"]')

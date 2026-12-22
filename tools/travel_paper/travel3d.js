@@ -16,12 +16,12 @@ export const THEMES = {
 // UI themes of the play tool: each prints the same world with art drawn after its own game (pieces/<skin>/<world>)
 // and its own grade; the layout never depends on the skin, so every viewer sees mountains and towns in the same place
 export const SKINS = {
-  metaphor: { name: '메타포', pixel: false, key: '#fff2e0', grade: { tint: [1.0, 1.0, 1.02], saturation: 0.82, contrast: 1.12, exposure: 0.86 } },
+  metaphor: { name: '메타포', pixel: false, key: '#fff2e0', grade: { tint: [1.02, 1.0, 0.97], saturation: 1.0, contrast: 1.12, exposure: 0.86 } },
   ff:       { name: 'FF',     pixel: false, key: '#fff4ea', grade: { tint: [1.02, 0.99, 0.98], saturation: 0.9,  contrast: 1.06, exposure: 0.88 } },
-  octo:     { name: '옥토패스', pixel: true, key: '#f3f2ee', grade: { tint: [0.93, 1.0, 1.12], saturation: 0.74, contrast: 1.16, exposure: 0.92 } },
+  octo:     { name: '옥토패스', pixel: true, key: '#fff0d8', grade: { tint: [1.03, 1.0, 0.95], saturation: 1.0, contrast: 1.18, exposure: 0.82 } },
 };
 export const BOARDS = {
-  core:    { print: 'sepia(0.10) saturate(1.05) contrast(0.95)', road: 'ink', table: 6, sheet: 0.6 },
+  core:    { print: 'sepia(0.18) saturate(0.95) contrast(0.95)', road: 'ink', table: 6 },
   high:    { print: 'sepia(0.08) saturate(0.9) brightness(1.06) contrast(0.95)', road: 'gold', table: 5 },
   techno:  { print: 'grayscale(1) contrast(1.35) brightness(1.15)', road: 'rail', over: true, table: 6 },
   natural: { print: 'sepia(0.22) saturate(1.05) hue-rotate(-8deg)', road: 'vine', table: 0.5 },
@@ -86,7 +86,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
     } else { g.filter = B.print; g.drawImage(im, 0, 0, w, h); g.filter = 'none'; }
     g.globalCompositeOperation = 'multiply';
     const sheet = BP?.paper || S.parch;
-    if (B.over && BP?.paper) {} else if (BP?.paper) { g.globalAlpha = B.sheet ?? 1; g.drawImage(BP.paper, 0, 0, w, h); g.globalAlpha = 1; }   // the world's own map sheet, one piece edge to edge (no seams)
+    if (B.over && BP?.paper) {} else if (BP?.paper) g.drawImage(BP.paper, 0, 0, w, h);   // the world's own map sheet, one piece edge to edge (no seams)
     else if (sheet) { const pw = Math.min(w, h) * 0.9; for (let y = 0; y < h; y += pw) for (let x = 0; x < w; x += pw) g.drawImage(sheet, x, y, pw, pw); }
     else { g.fillStyle = g.createPattern(paper.sheet, 'repeat'); g.fillRect(0, 0, w, h); }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = B.over ? 0 : 0.1; g.fillStyle = T.stock; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
@@ -141,7 +141,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
         g.save(); g.translate(0, H); g.scale(1, -1);
         if (S.parch) { g.globalCompositeOperation = 'multiply'; g.drawImage(S.parch, -ar * H / 2, 0, Math.max(ar * H, H), Math.max(ar * H, H)); g.globalCompositeOperation = 'source-over'; }
         g.drawImage(img, -ar * H / 2, 0, ar * H, H); g.restore(); };
-      return { H, img, ar, pts, card: makeCard(pts, { holes: a.holes ? a.holes.map((h) => h.map(([x, y]) => [x * H, y * H])) : null, paint, paper, thickness: 0.07, edgeWidth: 0.05, pxPerUnit: Math.min(160, 560 / H), back: 'mirror', seed: hash(key + kind) % 997, contact: { amount: 0.1, height: H * 0.08, color: THEMES[th].leak } }) };
+      return { H, img, ar, card: makeCard(pts, { holes: a.holes ? a.holes.map((h) => h.map(([x, y]) => [x * H, y * H])) : null, paint, paper, thickness: 0.07, edgeWidth: 0.05, pxPerUnit: Math.min(160, 560 / H), back: 'mirror', seed: hash(key + kind) % 997, contact: { amount: 0.1, height: H * 0.08, color: THEMES[th].leak } }) };
     };
     const cache = {};
     return (S.protos[key] = new Proxy(cache, { get: (t, k) => typeof k !== 'string' ? undefined : k in t ? t[k] : (t[k] = print(k)) }));
@@ -197,22 +197,6 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
   }
 
   // ---- the carriage: a paper model (two printed sides, front and back panels, a horse of two printed sides) --------
-  // the cover: a sheet bent over the two sides, printed with the upper part of the side's own picture (mirrored at the ridge)
-  function roof(W, wid) {
-    const top = (x) => { let b = 0; const p = W.pts; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; if ((a[0] - x) * (c[0] - x) <= 0 && a[0] !== c[0]) b = Math.max(b, a[1] + (c[1] - a[1]) * (x - a[0]) / (c[0] - a[0])); } return b; };
-    const L = W.ar * W.H, N = 40, M = 14; let x0 = null, x1 = null;
-    for (let i = 0; i <= 120; i++) { const x = (i / 120 - 0.5) * L; if (top(x) > W.H * 0.82) { x0 ??= x; x1 = x; } }
-    if (x0 === null || x1 - x0 < L * 0.2) return new THREE.Group();
-    const c = document.createElement('canvas'), h = 128; c.width = 512; c.height = h * 2; const q = c.getContext('2d'), im = W.img, iw = im.naturalWidth, ih = im.naturalHeight;
-    q.fillStyle = '#cdb68a'; q.fillRect(0, 0, 512, h * 2);
-    const sx = (x0 / L + 0.5) * iw, sw = (x1 - x0) / L * iw; q.imageSmoothingEnabled = !SKINS[S.skin]?.pixel;
-    q.drawImage(im, sx, ih * 0.14, sw, ih * 0.2, 0, 0, 512, h); q.save(); q.translate(0, h * 2); q.scale(1, -1); q.drawImage(im, sx, ih * 0.14, sw, ih * 0.2, 0, 0, 512, h); q.restore();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const geo = new THREE.PlaneGeometry(1, 1, N, M), P = geo.attributes.position, up = wid * 0.24;
-    for (let i = 0; i < P.count; i++) { const u = P.getX(i) + 0.5, v = P.getY(i) + 0.5, x = x0 + (x1 - x0) * u, a = Math.PI * v; P.setXYZ(i, x, Math.max(W.H * 0.8, top(x)) - 0.12 + Math.sin(a) * up, Math.cos(a) * wid * 0.5); }
-    geo.computeVertexNormals();
-    return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, side: THREE.DoubleSide }));
-  }
   function buildCarriage(P) {
     const g = new THREE.Group(); if (!P.wagon) return g;
     const W = P.wagon, F = P.wagonFront || P.wagon, Hh = P.beast || P.horse;
@@ -225,7 +209,6 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
       const bk = F.card.clone(); bk.scale.setScalar(k); bk.rotation.y = -Math.PI / 2; bk.position.set(-L * 0.36, 0, 0);
       g.add(fr, bk);
     }
-    g.add(roof(W, wid));
     if (Hh) {
       const hl = Hh.ar * Hh.H, hx = L / 2 + hl * 0.42;
       const a = Hh.card.clone(); a.position.set(hx, 0, 0.22);
@@ -254,7 +237,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
     scene.background = new THREE.Color(T.sky); scene.fog = null;
     lights.key.color.set(SKINS[S.skin].key || T.key); lights.fill.color.set(T.fill); PAPER_LIGHT.leak.value.set(T.leak); tableMat.color.set(T.table);
     { const tb = S.boards[S.theme]?.table; if (tb) { const t = new THREE.Texture(tb); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; const rp = (BOARDS[S.theme] || BOARDS.core).table || 4; t.repeat.set(rp * 2, rp * 2); t.offset.set(rp < 1 ? 0 : 0.5, 0); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.needsUpdate = true; tableMat.map = t; tableMat.color.set('#ffffff'); } else { tableMat.map = paper.map; } tableMat.needsUpdate = true; }
-    post.o.haze = T.haze; post.o.aoTint = T.leak; post.apply(); S.base = keep();
+    post.o.haze = T.haze; post.o.aoTint = T.leak; post.apply();
     // clear the old world
     for (const c of [...S.world.children]) S.world.remove(c);
     S.hinges = [];
@@ -321,7 +304,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
 
   // ---- the route the carriage follows --------------------------------------------------------------------------------
   function activeRoute(d) {
-    const R = d.routes || []; if (S.forceRoute) { const r = R.find((x) => x.id === S.forceRoute); if (r) return r; } if (d.activeRoute) { const r = R.find((x) => x.id === d.activeRoute); if (r) return r; }
+    const R = d.routes || []; if (d.activeRoute) { const r = R.find((x) => x.id === d.activeRoute); if (r) return r; }
     const going = R.filter((r) => (r.prog || 0) > 0);
     return going.find((r) => (r.prog || 0) < 1) || going.at(-1) || null;
   }
@@ -347,132 +330,14 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
     S.car.dir = new THREE.Vector3(Math.cos(S.car.yaw), 0, -Math.sin(S.car.yaw));
   }
 
-  // ---- a travel day: light that runs from dawn to night, the weather, a paper sun and moon on threads ---------------
-  // S.hour = the hour being shown, S.mix = how much of it (0 = the plain reading light the map always had)
-  const C3 = (c) => new THREE.Color(c), lerp = (a, b, k) => a + (b - a) * k, sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  //        hour  key       int   direction           fill      int   sky       ambient exposure tint
-  const HOURS = [[5, '#ff9f78', 1.7, [-1, 0.5, 0.35], '#7f93c8', 0.75, '#e9b6a0', 0.36, 0.80, [1.04, 0.95, 1.02]],
-    [8, '#ffe0ae', 2.9, [-0.9, 0.8, 0.5], '#e6dcc8', 0.92, '#dfceb0', 0.42, 0.86, [1.02, 1, 0.97]],
-    [13, '#fff6e4', 3.2, [0.1, 1.15, 0.6], '#dfe3e6', 0.95, '#cfd4cc', 0.46, 0.88, [1, 1, 0.99]],
-    [17.6, '#ff8a42', 2.6, [1, 0.5, 0.45], '#8d6b9c', 0.72, '#e79a66', 0.34, 0.84, [1.08, 0.96, 0.88]],
-    [19.2, '#d0607a', 1.2, [1, 0.5, 0.2], '#4c4d88', 0.7, '#6d4f78', 0.3, 0.80, [0.98, 0.9, 1.08]],
-    [21, '#8fb2ff', 0.95, [-0.5, 1, 0.5], '#33427c', 0.62, '#1a2348', 0.3, 1.02, [0.84, 0.94, 1.18]]]
-    .map(([h, k, ki, d, f, fi, sky, a, e, t]) => ({ h, k: C3(k), ki, d: new THREE.Vector3(...d).normalize(), f: C3(f), fi, sky: C3(sky), a, e, t }));
-  Object.assign(S, { hour: 8, mix: 0, mixT: 0, wx: 'none', wxK: 0, drive: null, cine: false, hold: null, forceRoute: null, look: null, night: 0, base: null, walkers: [] });
-  const keep = () => ({ k: lights.key.color.clone(), ki: 3.0, f: lights.fill.color.clone(), fi: 0.95, sky: scene.background.clone(), a: 0.42, haze: C3(post.o.haze), tint: [...post.o.tint], e: post.o.exposure, sat: post.o.saturation, d: new THREE.Vector3(-0.8, 0.95, 0.55).normalize() });
-  const cineOn = () => S.cine && !!(S.drive || S.hold);   // the film camera stays on the camp until morning
-  const _d = new THREE.Vector3(), _c = new THREE.Color();
-  function lightDay(dt) {
-    const B = S.base; if (!B) return;
-    S.mix += (S.mixT - S.mix) * Math.min(1, dt * 2.2); if (Math.abs(S.mixT - S.mix) < 0.002) S.mix = S.mixT;
-    S.wxK += ((S.wx === 'none' ? 0 : 1) - S.wxK) * Math.min(1, dt * 1.2); if (S.wx !== 'none') S.wxOf = S.wx;
-    const h = S.hour, i = Math.max(0, HOURS.findLastIndex((x) => x.h <= h)), A = HOURS[i], Z = HOURS[Math.min(HOURS.length - 1, i + 1)], t = A === Z ? 0 : sm((h - A.h) / (Z.h - A.h)), m = S.mix;
-    const num = (k) => lerp(B[k], lerp(A[k], Z[k], t), m), col = (k, out) => out.copy(B[k]).lerp(_c.copy(A[k]).lerp(Z[k], t), m);
-    const w = S.wxK, rain = S.wxOf === 'rain', fog = S.wxOf === 'fog', snow = S.wxOf === 'snow';
-    col('k', lights.key.color); lights.key.intensity = num('ki') * (1 - w * (rain ? 0.5 : fog ? 0.45 : 0.2) * (1 - S.night * 0.7)); col('f', lights.fill.color); lights.fill.intensity = num('fi') * (1 - w * (rain ? 0.12 : 0)); lights.sky.intensity = num('a') * (1 + w * (snow || fog ? 0.35 : 0.1));
-    col('sky', scene.background); const grey = _c.set(rain ? '#6f7a86' : fog ? '#c9c8c0' : '#cfd6dc'), day = 1 - m * sm((h - 17.5) / 3) * 0.72; scene.background.lerp(grey.multiplyScalar(day), w * 0.72);
-    post.o.haze = '#' + scene.background.getHexString();
-    post.o.tint = B.tint.map((v, j) => lerp(v, lerp(A.t[j], Z.t[j], t), m) * (1 - w * (rain ? [0.08, 0.03, -0.03][j] : snow ? [0.03, 0, -0.04][j] : 0)));
-    post.o.exposure = num('e'); post.o.saturation = B.sat * (1 - w * (rain ? 0.22 : fog ? 0.3 : 0.12));
-    const L = lights.key, tp = L.target.position; _d.copy(B.d).lerp(A.d.clone().lerp(Z.d, t), m).normalize(); L.position.copy(tp).addScaledVector(_d, 140);
-    S.night = m * sm((h - 18) / 2.4);
-    glows(); sunMoon(h);
-  }
-  // warm light in the dark: a pool under the carriage lamp and one at the foot of every town
-  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,206,130,1)'); q.addColorStop(0.35, 'rgba(255,160,70,.45)'); q.addColorStop(1, 'rgba(255,130,40,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
-  const glowG = new THREE.Group(), glowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); scene.add(glowG);
-  function glows() {
-    glowG.visible = S.night > 0.01; if (!glowG.visible) return; glowMat.opacity = S.night * (0.62 + 0.05 * Math.sin(S.t * 7) + 0.04 * Math.sin(S.t * 11.3));
-    const at = [[S.party.x + (S.car?.dir?.x || 0) * 1.6, S.party.z + (S.car?.dir?.z || 0) * 1.6, 13]]; for (const h of S.hinges) if (h.pin && !h.sign && !h.dead) at.push([h.group.position.x, h.group.position.z + 0.6, h.pin.kind === 'town' ? 15 : 7]);
-    while (glowG.children.length < at.length) { const q = new THREE.Mesh(glowGeo, glowMat); q.renderOrder = 3; glowG.add(q); }
-    glowG.children.forEach((q, i) => { const a = at[i]; q.visible = !!a; if (a) { q.position.set(a[0], 0.06, a[1]); q.scale.set(a[2], 1, a[2] * 0.8); } });
-  }
-  // a paper sun and a paper moon let down on threads over the horizon (seen from the road, not from above)
-  const disc = (moon) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128); g.fillStyle = '#f4e6c4'; g.beginPath(); if (moon) { g.arc(0, 0, 100, 0.5, Math.PI * 2 - 0.5 - 0.6); g.arc(44, -16, 84, Math.PI * 2 - 1.05, 0.75, true); } else for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, q = i % 2 ? 84 : 116; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fill();
-    if (!moon) { g.fillStyle = '#f2b13c'; g.beginPath(); g.arc(0, 0, 74, 0, 7); g.fill(); g.strokeStyle = '#b8641e'; g.lineWidth = 5; g.stroke(); g.globalAlpha = 0.5; for (let i = 1; i < 5; i++) { g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 74 - i * 14, 0, 7); g.stroke(); } }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const q = new THREE.Group(), f = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, color: moon ? '#e8eeff' : '#fff' })), s = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 60), new THREE.MeshBasicMaterial({ color: '#5a4632' })); s.position.y = 34; q.add(f, s); q.visible = false; scene.add(q); return q; };
-  const sun = disc(false), moon = disc(true);
-  function sunMoon(h) {
-    const on = S.view !== 'over' || cineOn(); const f = camera.getWorldDirection(_d).setY(0).normalize();
-    for (const [q, a, z] of [[sun, 5, 19.4], [moon, 18.6, 25]]) {
-      const k = (h - a) / (z - a), v = on && S.mix > 0.3 && k > 0 && k < 1 && S.wxK < 0.6; q.visible = v; if (!v) continue;
-      const an = lerp(0.42, -0.42, k), y = Math.sin(k * Math.PI) * 17 - 1; q.position.copy(camera.position).add(new THREE.Vector3(f.x * Math.cos(an) + f.z * Math.sin(an), 0, f.z * Math.cos(an) - f.x * Math.sin(an)).multiplyScalar(74)); q.position.y = y + 3; q.rotation.y = Math.atan2(-f.x, -f.z); q.rotation.z = Math.sin(S.t * 0.8) * 0.03;
-    }
-  }
-  // cut-paper weather: slivers of rain, turning flakes; they fall in a box that moves with what the camera looks at
-  const NW = 700, wxGeo = { rain: new THREE.PlaneGeometry(0.035, 1), snow: new THREE.CircleGeometry(0.5, 6) }, wxMat = { rain: new THREE.MeshBasicMaterial({ color: '#dfe8f2', transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }), snow: new THREE.MeshBasicMaterial({ color: '#fbfaf5', side: THREE.DoubleSide }) };
-  const wxM = {}; for (const k of ['rain', 'snow']) { const m = wxM[k] = new THREE.InstancedMesh(wxGeo[k], wxMat[k], NW); m.frustumCulled = false; m.visible = false; scene.add(m); }
-  const drops = Array.from({ length: NW }, () => [Math.random(), Math.random(), Math.random(), Math.random()]), _q = new THREE.Object3D();
-  function weather(dt) {
-    for (const k of ['rain', 'snow']) {
-      const m = wxM[k], on = S.wxK > 0.02 && S.wxOf === k; m.visible = on; if (!on) continue;
-      const over = S.view === 'over' && !cineOn(), R = over ? 95 : 34, H = over ? 46 : 17, z = over ? 2.4 : 1, cx = camLook.x, cz = camLook.z; m.count = Math.round(NW * S.wxK);
-      for (let i = 0; i < m.count; i++) {
-        const d = drops[i], sp = k === 'rain' ? 1.5 + d[3] * 0.5 : 0.13 + d[3] * 0.09; d[1] -= sp * dt * (over ? 0.8 : 1); if (d[1] < 0) { d[1] += 1; d[0] = Math.random(); d[2] = Math.random(); }
-        const w = (v, c) => ((((v * R - c) % R) + R) % R) - R / 2 + c, sw = k === 'snow' ? Math.sin(S.t * (0.8 + d[3]) + i) * 1.1 : -(1 - d[1]) * 2.2;
-        _q.position.set(w(d[0], cx) + sw, d[1] * H, w(d[2], cz) + (k === 'snow' ? Math.cos(S.t * 0.7 + i) * 0.7 : 0));
-        if (k === 'rain') { _q.rotation.set(0, S.view === 'over' ? 0 : Math.atan2(camera.position.x - _q.position.x, camera.position.z - _q.position.z), 0.14); _q.scale.set(z, z * 1.1, 1); } else { _q.rotation.set(S.t * (1 + d[3]) + i, S.t * 0.7 + i, 0); const a = z * (0.09 + d[3] * 0.12); _q.scale.set(a, a, a); }
-        _q.updateMatrix(); m.setMatrixAt(i, _q.matrix);
-      }
-      m.instanceMatrix.needsUpdate = true;
-    }
-  }
-  // the party on foot beside the carriage: each hero's own picture cut out with a paper margin, hopping along on a stick
-  const walkG = new THREE.Group(); scene.add(walkG);
-  const SPOT = [[2.9, 2.1], [2.9, -2.1], [-0.6, 2.6], [-0.6, -2.6], [-3.4, 1.7], [-3.4, -1.7], [-5.4, 2.5], [-5.4, -2.5]];
-  async function puppet(w) {
-    const HP = 420, c = document.createElement('canvas'); let g, im = w.url && await loadImg(w.url).catch(() => null);
-    if (im) {   // trim the empty border first, so every hero stands on the page at the same height
-      const n = 160, t = document.createElement('canvas'), k = n / Math.max(im.naturalWidth, im.naturalHeight); t.width = Math.max(1, im.naturalWidth * k | 0); t.height = Math.max(1, im.naturalHeight * k | 0); const tg = t.getContext('2d', { willReadFrequently: true }); tg.drawImage(im, 0, 0, t.width, t.height);
-      let x0 = t.width, y0 = t.height, x1 = 0, y1 = 0; try { const px = tg.getImageData(0, 0, t.width, t.height).data; for (let y = 0; y < t.height; y++) for (let x = 0; x < t.width; x++) if (px[(y * t.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); } } catch { x0 = y0 = 0; x1 = t.width; y1 = t.height; }
-      if (x1 <= x0) im = null; else { const sx = x0 / k, sy = y0 / k, sw = (x1 - x0) / k, sh = (y1 - y0) / k, h = HP - 24, ww = Math.min(HP * 1.1, sw / sh * h); c.width = Math.ceil(ww + 24); c.height = HP; g = c.getContext('2d'); g.filter = 'brightness(0) invert(1)'; for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; g.drawImage(im, sx, sy, sw, sh, 12 + Math.cos(a) * 9, 12 + Math.sin(a) * 9, ww, h); } g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.fillStyle = '#f1e4c6'; g.fillRect(0, 0, c.width, HP); g.globalCompositeOperation = 'source-over'; g.drawImage(im, sx, sy, sw, sh, 12, 12, ww, h); }
-    }
-    if (!im) {   // no picture yet: a plain paper pawn with the hero's initial
-      c.width = 230; c.height = HP; g = c.getContext('2d'); g.fillStyle = '#f1e4c6'; g.beginPath(); g.arc(115, 92, 80, 0, 7); g.fill(); g.beginPath(); g.moveTo(115, 120); g.bezierCurveTo(215, 190, 205, 330, 226, HP); g.lineTo(4, HP); g.bezierCurveTo(25, 330, 15, 190, 115, 120); g.fill(); g.strokeStyle = '#6a4a2a'; g.lineWidth = 5; g.beginPath(); g.arc(115, 92, 68, 0, 7); g.stroke(); g.fillStyle = '#4a2c16'; g.font = '700 86px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((w.name || '?')[0], 115, 98); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = paperMaterial({ map: t, side: THREE.DoubleSide }); m.alphaTest = 0.5;
-    const H = 2.7, W = H * c.width / HP, q = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, H / 2, 0), m); q.castShadow = q.receiveShadow = true; const o = new THREE.Group(); o.add(q); return { o, q, H };
-  }
-  let walkSig = '';
-  async function setWalkers(L) {
-    L = (L || []).slice(0, SPOT.length); const sig = JSON.stringify(L.map((w) => [w.id, w.url, w.name])); if (sig === walkSig) return; walkSig = sig;
-    const N = await Promise.all(L.map(async (w) => ({ ...w, ...await puppet(w) }))); if (walkSig !== sig || S.dead) return;
-    for (const w of S.walkers) { walkG.remove(w.o); w.q.geometry.dispose(); w.q.material.map.dispose(); w.q.material.dispose(); }
-    S.walkers = N; N.forEach((w, i) => { w.ph = i * 1.7; w.at = null; walkG.add(w.o); }); kick();
-  }
-  function walk(dt) {
-    walkG.visible = !!S.car && !S.building; if (!walkG.visible || !S.walkers.length) return; const f = S.car.dir || _d.set(1, 0, 0), up = S.car.hinge?.p ?? 1;
-    const over = S.view === 'over' && !cineOn(), rx = Math.cos(S.cam.yaw), rz = -Math.sin(S.cam.yaw);
-    S.walkers.forEach((w, i) => {
-      const [a, b] = SPOT[i], tx = S.party.x + f.x * a - f.z * b, tz = S.party.z + f.z * a + f.x * b; if (!w.at || Math.hypot(w.at.x - tx, w.at.z - tz) > 14) w.at = { x: tx, z: tz };
-      const k = Math.min(1, dt * 5); w.at.x += (tx - w.at.x) * k; w.at.z += (tz - w.at.z) * k; w.mv = lerp(w.mv || 0, S.moving ? 1 : 0, Math.min(1, dt * 6));
-      const s = S.t * 7.5 + w.ph; w.o.position.set(w.at.x, Math.abs(Math.sin(s)) * 0.16 * w.mv, w.at.z);
-      const yaw = over ? S.cam.yaw : Math.atan2(camera.position.x - w.at.x, camera.position.z - w.at.z); w.o.rotation.y = yaw; const right = over ? f.x * rx + f.z * rz : f.x * Math.cos(yaw) - f.z * Math.sin(yaw); w.q.scale.set(right < -0.15 ? -1 : 1, Math.max(0.02, up), 1);
-      w.q.rotation.z = Math.sin(s) * 0.09 * w.mv + Math.sin(S.t * 1.3 + w.ph) * 0.012; });
-  }
-  // a day's drive: the carriage goes from a to b while the sun crosses; three shots, cut like a film
-  function runDrive(dt) {
-    const D = S.drive; if (!D) return; D.t += dt; const x = Math.min(1, D.t / D.dur), e = x < 0.1 ? x * x * 5 : x > 0.9 ? 1 - (1 - x) * (1 - x) * 5 : x - 0.05 + 0; S.v = D.a + (D.b - D.a) * Math.max(0, Math.min(1, x < 0.1 ? e : x > 0.9 ? e : 0.05 + (x - 0.1) / 0.8 * 0.9)); S.hour = 5.4 + 15.4 * x; S.moving = x < 1;
-    const shot = x < 0.36 ? 0 : x < 0.68 ? 1 : 2; if (S.cine && shot !== D.shot) { D.shot = shot; camInit = false; }
-    if (x >= 1) { S.hold = D; S.drive = null; S.v = D.b; S.vT = D.b; S.moving = false; }
-  }
-  function cineShot() {
-    const D = S.drive || S.hold, x = Math.min(1, D.t / D.dur), f = S.car.dir || new THREE.Vector3(1, 0, 0), s = new THREE.Vector3(-f.z, 0, f.x); if (s.z < 0) s.negate();
-    if (D.shot === 0) { const k = x / 0.36; _p.copy(S.party).addScaledVector(s, 15).addScaledVector(f, lerp(6, -3, k)).add(new THREE.Vector3(0, 4.4, 0)); _l.copy(S.party).addScaledVector(f, lerp(3, 0.5, k)).setY(2.2); return { fov: 36, focus: S.party.clone().setY(1.5) }; }
-    if (D.shot === 1) { const k = (x - 0.36) / 0.32; _p.copy(S.party).addScaledVector(f, -14).addScaledVector(s, lerp(4, 1, k)).add(new THREE.Vector3(0, lerp(9, 6, k), 0)); _l.copy(S.party).addScaledVector(f, 8).setY(2.2); return { fov: 40, focus: S.party.clone().setY(1.5) }; }
-    const k = (x - 0.68) / 0.32; _p.copy(S.party).addScaledVector(f, lerp(15, 12, k)).addScaledVector(s, lerp(8, 10, k)).add(new THREE.Vector3(0, lerp(2.6, 6.5, k), 0)); _l.copy(S.party).setY(lerp(2.6, 1.8, k)); return { fov: 38, focus: S.party.clone().setY(1.5) };
-  }
-
   // ---- cameras: overview (macro lens from above), third person, first person ----------------------------------------
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _p = new THREE.Vector3(), _l = new THREE.Vector3();
   let camInit = false;
   function camTarget(dt) {
-    if (cineOn() && S.car && S.view !== 'first') return cineShot();
     const c = S.cam, v = S.car ? S.view : 'over';   // a window can open in third/first person before the carriage exists
     if (v === 'over') {
       const pitch = THREE.MathUtils.degToRad(50);
-      if (S.look) { const L = S.look; c.tx += (L.x - c.tx) * Math.min(1, dt * 2.6); c.tz += (L.z - c.tz) * Math.min(1, dt * 2.6); if (!L.d0) L.d0 = c.dist; c.dist += (L.dist - c.dist) * Math.min(1, dt * 2.6); if ((L.t -= dt) <= 0) { S.look = null; c.dist = L.d0; c.free = false; } }
-      else if (!c.free) { c.tx += (S.party.x - c.tx) * Math.min(1, dt * 2); c.tz += (S.party.z - c.tz) * Math.min(1, dt * 2); }
+      if (!c.free) { c.tx += (S.party.x - c.tx) * Math.min(1, dt * 2); c.tz += (S.party.z - c.tz) * Math.min(1, dt * 2); }
       _l.set(c.tx, 0, c.tz);
       _p.set(c.tx + Math.sin(c.yaw) * Math.cos(pitch) * c.dist, Math.sin(pitch) * c.dist, c.tz + Math.cos(c.yaw) * Math.cos(pitch) * c.dist);
       return { fov: 28, focus: _l };
@@ -496,10 +361,10 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
     camera.position.copy(camPos); camera.lookAt(camLook);
     camera.fov += (T.fov - camera.fov) * k; camera.updateProjectionMatrix();
     post.focus.lerp(T.focus, k);
-    const over = S.view === 'over' && !cineOn(), fogK = S.wxOf === 'fog' ? S.wxK : 0;
+    const over = S.view === 'over';
     post.o.maxBlur = over ? 16 : S.view === 'third' ? 9 : 6; post.o.focusBand = over ? 0.3 : 0.42; post.o.ramp = over ? 0.3 : 0.5;
-    post.o.hazeStart = over ? 60 : 25; post.o.hazeEnd = over ? 200 : 110; post.o.hazeAmount = (over ? 0.22 : 0.45) * (1 - S.mix * 0.35 * S.night); if (fogK) { post.o.hazeStart = lerp(post.o.hazeStart, over ? 40 : 9, fogK); post.o.hazeEnd = lerp(post.o.hazeEnd, over ? 125 : 52, fogK); post.o.hazeAmount = lerp(post.o.hazeAmount, 0.92, fogK); } post.apply();
-    fitShadow(lights, over ? camLook : S.party);
+    post.o.hazeStart = over ? 60 : 25; post.o.hazeEnd = over ? 200 : 110; post.o.hazeAmount = over ? 0.22 : 0.45; post.apply();
+    fitShadow(lights, S.view === 'over' ? camLook : S.party);
   }
 
   // ---- input: drag pans the overview / turns the head in first and third person; wheel zooms -------------------------
@@ -564,7 +429,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
   function frame(now) {
     raf = 0;
     if (S.dead || S.manual || !el.isConnected || document.hidden) { last = now; return; }
-    S.real = Math.min(1.5, Math.max(0, (now - last) / 1000)); const dt = Math.min(0.05, S.real); last = now;   // the day's drive keeps real time on a slow machine
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
     tick(dt); post.render(S.t);
     raf = requestAnimationFrame(frame);
   }
@@ -579,17 +444,15 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
   const _cp = new THREE.Vector3();
   function tick(dt) {
     S.t += dt;
-    lightDay(dt);
-    if (S.drive) runDrive(S.manual ? dt : S.real || dt);
-    else if (S.curve && Math.abs(S.vT - S.v) > 1e-4) { const sp = 0.16 * dt; S.v += Math.max(-sp, Math.min(sp, S.vT - S.v)); S.moving = true; } else S.moving = false;
+    if (S.curve && Math.abs(S.vT - S.v) > 1e-4) { const sp = 0.16 * dt; S.v += Math.max(-sp, Math.min(sp, S.vT - S.v)); S.moving = true; } else S.moving = false;
     placeCar(false);
     if (S.car?.hinge) { const inner = S.car.hinge.group; inner.position.y = S.moving ? Math.abs(Math.sin(S.t * 9)) * 0.08 : 0; inner.rotation.z = S.moving ? Math.sin(S.t * 9) * 0.015 : 0; }
-    updateCamera(dt); walk(dt); weather(dt);
+    updateCamera(dt);
     // stand-up pieces turn on their pin to face the camera (paper standees), so none is ever seen edge-on
     camera.getWorldPosition(_cp);
     // following the carriage: a piece between the camera and the carriage (or right at the lens) folds down flat on
     // the page and stands up again once the camera has passed, the way a pop-up page lets you look into it
-    const follow = (S.view !== 'over' || cineOn()) && S.car;
+    const follow = S.view !== 'over' && S.car;
     for (const h of S.hinges) {
       if (h.ht && !S.building && h !== S.car.hinge) {
         let want = 1;
@@ -627,8 +490,7 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
       const rebuild = first || imgChanged || sig(S.data) !== sig(d);
       S.data = d;
       if (rebuild) { await build(rise ?? true); setCurve(); placeCar(true); camInit = false; S.cam.free = false; S.cam.tx = S.party.x; S.cam.tz = S.party.z; }
-      else { syncObjs(); const prev = S.route?.id; setCurve(); if (S.route?.id !== prev && !S.drive) placeCar(true); }
-      setWalkers(d.walk); if (d.wx) S.wx = d.wx;
+      else { syncObjs(); const prev = S.route?.id; setCurve(); if (S.route?.id !== prev) placeCar(true); }
       kick();
     },
     get skin() { return S.skin; },
@@ -636,7 +498,6 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
      *  behind the camera or off the frame (first person: the carriage is behind the driver's seat) */
     screenOf(at) {
       const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return null;
-      if (at?.walker) { const w = S.walkers.find((x) => x.id === at.walker); if (w?.at) at = { x: w.at.x / S.W + 0.5, y: w.at.z / S.D + 0.5, h: w.H + 0.5 }; else at = 'car'; }
       if (at === 'car' && S.view === 'first') return null;
       const v = at === 'car' || !at ? S.party.clone().setY((KIND_H.wagon || 3) + 0.8) : toWorld(at.x, at.y).setY(at.h ?? 2.2);
       camera.updateMatrixWorld(); const c = v.clone().applyMatrix4(camera.matrixWorldInverse); if (c.z > -0.5) return null;
@@ -666,14 +527,6 @@ export function mountTravel(el, { assets, theme = 'core', skin = 'metaphor', vie
     },
     setView(v) { if (!['over', 'third', 'first'].includes(v)) return; S.view = v; S.cam.look = 0; S.cam.free = false; onView?.(v); kick(); },
     replay() { raise(); kick(); },
-    /** one travel day: the carriage goes from a to b (0..1 of the route) in dur seconds, dawn to night; cine = film cuts */
-    drive({ route, from, to, dur = 7, cine = true }) { if (!S.data || !S.car) return false; S.forceRoute = route || null; setCurve(); if (!S.curve) { S.forceRoute = null; return false; } S.v = from; S.look = null; placeCar(true); S.cine = !!cine; S.hold = null; S.drive = { a: from, b: to, t: 0, dur, shot: -1 }; S.hour = 5.4; S.mixT = 1; kick(); return true; },
-    /** cut the drive short: the carriage is there, night has fallen */
-    arrive() { if (S.drive) { S.v = S.vT = S.drive.b; S.hold = S.drive; S.hold.t = S.hold.dur; S.hold.shot = 2; S.drive = null; camInit = false; } if (S.mixT) S.hour = 20.8; S.moving = false; kick(); },
-    /** the next morning: back to the map's plain reading light */
-    morning() { S.mixT = 0; if (cineOn()) camInit = false; S.cine = false; S.hold = null; S.forceRoute = null; setCurve(); kick(); },
-    weather(w) { S.wx = w || 'none'; kick(); },
-    lookAt(x, y, dist = 42, sec = 4) { const p = toWorld(x, y); S.look = { x: p.x, z: p.z, dist, t: sec }; kick(); },
     /** tests: stop the live loop and advance a fixed clock */
     step(sec, fps = 30) { S.manual = true; for (let i = 0; i < Math.round(sec * fps); i++) tick(1 / fps); post.render(S.t); },
     dispose() { cancelAnimationFrame(raf); raf = 0; document.removeEventListener('visibilitychange', kick); removeEventListener('keydown', onKey); S.dead = true; ro.disconnect(); renderer.dispose(); renderer.domElement.remove(); },
