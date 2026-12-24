@@ -33,4 +33,10 @@ R('적 공격: 저항을 무시하는 원한',()=>{T.reset();const u=foe('세실
 R('세실리아: HP 변화가 MP로 감',()=>{T.reset();const u=foe('세실리아');T.ok('쓰러지지 않은 채 등장',u.o.hp===280&&u.o.mp===280,u.o.hp+'/'+u.o.mp);applyDmg(u.key||T.k('세실리아'),20,'물리');const e=T.st('세실리아');T.ok('둘 다 260',e.hp===260&&e.mp===260,e.hp+'/'+e.mp);const o=T.u('세실리아').o;o.mp-=10;saveP();T.ok('MP 소모도 같이',o.hp===250&&o.mp===250,o.hp+'/'+o.mp);o.hp=0;saveP();T.ok('0이면 끝',o.hp===0&&o.mp===0)});
 R('노드: 기본 공격 두 가지, 그물 던지기 다중(2)',()=>{T.reset();const L=actOptions(foe('노드'),'atk');T.ok('두 가지',L.filter(a=>['그물 던지기','사냥꾼의 활'].includes(a.n)).length===2);T.ok('다중 2',L.find(a=>a.n==='그물 던지기')?.multi===2)});
 R('에잇(VIII): 챔피언 2',()=>{const m=BEST.find(m=>m.n==='에잇(VIII)');T.ok('등급 2',m?.rank===2)});
+R('굴리기 전 미리 보기: 스킬 이름과 수치, 결과와 같은 합',()=>{SY(['약점의 상징']);CH.c1.heroics.push({n:'강력한 일격'});const W=CH.c1.equip.main;sym(T.u('불 정령'),'약점의 상징',W.type||'물리');T.open('레온');T.act('atk',T.W1());renderAct();
+ const txt=()=>byId('axPv')?.textContent||'';T.ok('대상 전에도 내 스킬은 보임',/강력한 일격 \+\d+/.test(txt())&&!txt().includes('약점의 상징'),txt());
+ T.tg('불 정령');renderAct();const s=txt();T.ok('약점의 상징 +5',s.includes('약점의 상징 +5'),s);T.ok('개인적 손길 +3',s.includes('개인적 손길 +3'));
+ const row=[...document.querySelectorAll('#axPv .ax-pr')][1],n=+row.querySelector('b').textContent.match(/HR \+ (\d+)/)[1];
+ T.dice(...H(7,6));T.roll();const x=AF.res.rows[0],h=T.st('불 정령').hp;T.ok('HR 7 + 미리 본 수 = 결과',7+n===x.dmg+8,`7+${n} / ${x.dmg}+8`);T.ok('결과 줄에도 내역',document.querySelector('.hr-brk')?.textContent.includes('강력한 일격'));const af=T.u('불 정령').o.aff?.[x.type]||'';T.apply();if(!af)T.ok('실제 피해',h-T.st('불 정령').hp===7+n,h-T.st('불 정령').hp)});
+R('미리 보기: 쌍수는 HR 없이',()=>{T.reset();T.open('레온');T.act('atk',T.W1());T.tg('불 정령');AF.dual=true;renderAct();const b=[...document.querySelectorAll('#axPv .ax-pr b')][1].textContent;T.ok('HR 없음',!/HR/.test(b),b)});
 })();
