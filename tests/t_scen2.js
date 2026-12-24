@@ -10,7 +10,7 @@ T.run('에너지 전이: 위기일 때만 선택지, HP +15',()=>{for(const cr o
 T.run('안심되는 존재감: 엄호한 아군 MP +20',()=>{ESP(['안심되는 존재감'],(C)=>{C.c1.mp=5});T.open('루');T.act('guard');T.tg('레온');T.roll();T.pick('calm','MP');T.apply();T.ok('레온 MP 25',T.st('레온').mp===25,T.st('레온').mp)});
 // ---------------- 상징 ----------------
 const SYM=(L,mod)=>T.reset((C,P)=>{C.c2.classes.push({name:'심볼리스트',skills:[{n:'상징술',sl:2,max:4},{n:'개인적 손길',sl:1,max:4}]});C.c2.picks={상징술:L};if(mod)mod(C,P)});
-const carve=(name,tg,p,p2)=>{T.open('미라');T.act('spell','상징 · '+name);T.tg(...tg);T.roll();if(p)T.pick('symP',p);if(p2)T.pick('symP2',p2);T.apply()};
+const carve=(name,tg,p,p2)=>{T.open('미라');T.act('spell','상징 · '+name);if(tg.some(n=>!T.u(n).pc)){autoTgtPick('symatk');AF.step='tgt';T.tg(...tg);T.dice(...H(8,8))}else T.tg(...tg);T.roll();if(p)T.pick('symP',p);if(p2)T.pick('symP2',p2);T.apply()};
 T.run('수호(화염) 저항 / 약점(번개) +5 +개인적 손길 1',()=>{SYM(['수호의 상징','약점의 상징']);carve('수호의 상징',['레온'],'화염');T.ok('레온 화염 저항',damageResult(T.u('레온'),20,'화염').n===10,damageResult(T.u('레온'),20,'화염').n);carve('약점의 상징',['슬라임'],'번개');T.ok('슬라임 번개 10 → 16',damageResult(T.u('슬라임'),10,'번개').n===16,damageResult(T.u('슬라임'),10,'번개').n);T.ok('다른 속성은 +1만',damageResult(T.u('슬라임'),10,'화염').n===11,damageResult(T.u('슬라임'),10,'화염').n)});
 T.run('재생: HP 0 → 1, 상징 파괴',()=>{SYM(['재생의 상징']);carve('재생의 상징',['레온']);applyDmg('c:c1',999,'물리',{untyped:true});T.ok('HP 1',T.st('레온').hp===1,T.st('레온').hp);T.ok('파괴',!symOf(CH.c1))});
 T.run('절망: 분쟁 중 회복 절반',()=>{SYM(['절망의 상징']);carve('절망의 상징',['고블린 대장']);P.combat.enemies[0].hp=40;saveP();auHeal(T.u('고블린 대장'),'hp',20,'테스트');T.ok('+10',T.st('고블린 대장').hp===50,T.st('고블린 대장').hp)});

@@ -5012,7 +5012,7 @@ function actOpen(k){const u=unitOf(k);if(!u||u.o.hp<=0||!(GM||mineK(k)))return;e
   Object.keys(AF).forEach(x=>delete AF[x]);Object.assign(AF,{session:uid(),k,step:'cmd',act:ACTS[u.pc?'pc':u.ally?'ally':'foe'].map(a=>a[0]).find(a=>!isLocked(u.o,a))||'atk',opt:0,targets:[],mod:0,extra:0,type:'',res:null,attr:['dex','ins'],dl:10,clock:0,item:0,status:'dazed',text:'',done:true});renderAct()}
 // a hero's psychic gifts and symbols (picked on the sheet) listed with the spells: no target needed; a gift costs MP (5 per filled brainwave segment, min 5), a symbol 2 IP
 function giftOpts(c){return['사이킥 재능','상징술'].flatMap(k=>{const g=CHOICE_SK[k].lab==='재능',pk=(c.picks?.[k]||[]).slice(0,choiceMax(c,k));// over the limit after SL went down: the first ones count
-  return choiceList(k).filter(x=>pk.includes(x.n)).map(x=>({n:`${g?'재능':'상징'} · ${x.n}`,a1:'ins',a2:'wlp',acc:0,dmg:null,type:null,mp:g?5:0,ip:g?0:2,perT:false,off:false,heal:0,multi:3,vs:'mdef',d:x.d,free:true}))})}
+  return choiceList(k).filter(x=>pk.includes(x.n)).map(x=>({n:`${g?'재능':'상징'} · ${x.n}`,a1:'ins',a2:'wlp',acc:0,dmg:null,type:null,mp:g?5:0,ip:g?0:heroIP(c,2),perT:false,off:false,heal:0,multi:g?3:1,vs:'mdef',d:x.d,free:true}))})}
 // active therioforms / dance shown beside the status tags
 const choDesc=(lab,v)=>{const k=Object.keys(CHOICE_SK).find(x=>CHOICE_SK[x].lab===lab);return k?choiceList(k).find(x=>x.n===v)?.d||'':''};
 const actTag=o=>Object.entries(o.active||{}).flatMap(([k,a])=>(a||[]).map(v=>`<em class="tipd" data-tip="${esc(`${k} · ${v}\n${choDesc(k,v)}`.trim())}">${esc(v)}</em>`)).join('');// hover: the dance / therioform's full text
@@ -5066,7 +5066,7 @@ function xactScan(){const u=unitOf(AF.k),x=XACT.find(v=>v.scan);if(!u||AF.res||A
   AF.res={msg:`신속한 파악 — MP −${n*5}. GM에게 질문 ${n}개를 하세요.${q?'<br>'+esc(q):''}`,apply:false};renderAct()}
 // 추가 효과: skills, heroics, gear the tool doesn't apply by itself, and party members' buffs; only numbers the text states plainly are added
 // bonuses the damage already includes (heroDamage, gearExtraBonus, autoDmg): ticking them would count them twice
-const AU_FX_DONE=['폭풍 일격','주제가','키메라의 영혼','나란히','대소환','바람개비 지팡이','헬레폴리스'],auFxDone=n=>AU_FX_DONE.includes(n)||/^타오르는 사슬/.test(n);
+const AU_FX_DONE=['비열한 일격','폭풍 일격','주제가','키메라의 영혼','나란히','대소환','바람개비 지팡이','헬레폴리스'],auFxDone=n=>AU_FX_DONE.includes(n)||/^타오르는 사슬/.test(n);
 function extraFx(u){if(!u?.pc)return[];const c=u.o,cr=c.hp>0&&c.hp<=u.d.crisis,out=[];
   const num=(d,sl)=>{let m=d.match(/추가 피해 【?SL ?× ?(\d+)|SL ?× ?(\d+) ?만큼 추가 피해/);if(m)return sl*+(m[1]||m[2]);m=d.match(/추가 피해 (\d+)/);return m?+m[1]:0};
   for(const s of actorSkills(c)){const d=String(s.d||'');if(s.gear&&gearAuditInfo(s.gear).mode==='자동')continue;if(s.fx?.kind&&s.fx.kind!=='none')continue;if(s.heroic&&HERO_AUTO.includes(s.n))continue;if(auFxDone(s.n)||XACT.some(x=>x.n===s.n)||AU_SK.has(s.n)||!/추가 피해|보너스|증가/.test(d))continue;// bonuses only; free actions live in their own menu
@@ -5074,20 +5074,21 @@ function extraFx(u){if(!u?.pc)return[];const c=u.o,cr=c.hp>0&&c.hp<=u.d.crisis,o
   for(const p of pcs())if(p.id!==c.id)for(const k of p.classes||[])for(const s of k.skills||[]){const d=String(s.d||'');if(s.sl&&!AU_SK.has(s.n)&&/아군/.test(d)&&/추가 피해|보너스|증가/.test(d))out.push({n:s.n,src:p.name+' · 파티원',d,dmg:num(d,+s.sl||1)})}
   return out}
 function actPool(u,o){return autoPoolFilter(u,actPool0(u,o))}
-function actPool0(u,o){if(AF.act==='spell'&&o?.self)return[u];const side=u.pc||u.ally,A=[...pcs().filter(c=>c.hp>0).map(c=>unitOf('c:'+c.id)),...(P.combat.allies||[]).filter(a=>a.hp>0).map(a=>unitOf('a:'+a.id))],E=P.combat.enemies.filter(e=>e.hp>0).map(e=>unitOf('e:'+e.id)),foes=side?E:A,allies=side?A:E,heal=AF.act==='spell'&&o&&!o.off;
+function actPool0(u,o){if(AF.act==='spell'&&o?.self)return[u];const side=u.pc||u.ally,A=[...pcs().filter(c=>c.hp>0).map(c=>unitOf('c:'+c.id)),...(P.combat.allies||[]).filter(a=>a.hp>0).map(a=>unitOf('a:'+a.id))],E=P.combat.enemies.filter(e=>e.hp>0).map(e=>unitOf('e:'+e.id)),foes=side?E:A,allies=side?A:E,heal=AF.act==='spell'&&o&&!o.off;if(AF.act==='spell'&&isSymOpt(o))return allies;
   return AF.act==='item'||heal?[...allies,...foes]:AF.act==='guard'?allies.filter(x=>x.k!==u.k):['atk','spell','hinder','study'].includes(AF.act)?foes:AF.act==='skill'?autoSkillPool(u,allies,foes):[]}
 function toggleTarget(k){const u=unitOf(AF.k),o=actOptions(u,AF.act)[AF.opt],mx=tMax(u,o),i=AF.targets.indexOf(k);
   if(i>=0)AF.targets.splice(i,1);else{if(AF.targets.length>=mx){if(mx===1)AF.targets=[];else return toast(`대상은 최대 ${mx}명이에요`)}AF.targets.push(k)}AF.res=null;SFX.play('tick')}
 // valid targets glow on the field, chosen ones get a ▼ marker; syncSprites calls this again after it rewrites classes
 function markTargets(keys){AF._tk=keys;const on=new Set(AF.targets||[]);for(const el of $$('#units .spr')){const k=el.dataset.k;el.classList.toggle('tg-ok',keys.includes(k));el.classList.toggle('tg-on',keys.includes(k)&&on.has(k))}}
-const optSpec=x=>`${AB[x.a1]}+${AB[x.a2]}${x.acc?' +'+x.acc:''} · ${x.dmg!=null?`HR+${x.dmg} ${x.type}`:x.heal?`HP ${x.heal} 회복`:'피해 없음'}${x.mp?` · MP ${x.mp}${x.perT?'×대상':''}`:''}${x.multi>1?` · 최대 ${x.multi}명`:''}`;
+const isSymOpt=o=>/^상징 · /.test(o?.n||'');
+const optSpec=x=>isSymOpt(x)?`IP ${x.ip} · 자신이나 아군 하나, 또는 무기로 무료 공격`:`${AB[x.a1]}+${AB[x.a2]}${x.acc?' +'+x.acc:''} · ${x.dmg!=null?`HR+${x.dmg} ${x.type}`:x.heal?`HP ${x.heal} 회복`:'피해 없음'}${x.mp?` · MP ${x.mp}${x.perT?'×대상':''}`:''}${x.multi>1?` · 최대 ${x.multi}명`:''}`;
 function actorSkills(c){return[...(c.classes||[]).flatMap(k=>(k.skills||[]).filter(s=>s.sl).map(s=>({cls:k.name,...s}))),...hsMnemoSkills(c),...gearItems(c).filter(w=>w.sp&&!/^특수효과 없음/.test(w.sp)).map(w=>({n:w.name,sl:1,cls:'장비 효과',d:w.sp,gear:w})),...(c.heroics||[]).map(h=>{const hd=heroDef(h.n);return{n:heroName(h.n),sl:1,cls:'영웅 기술 · '+heroMode(h.n),d:hd?.d||'',heroic:true,...(hd?.fx?{fx:hd.fx}:{})}}),...(!c.classes&&c.skills?c.skills.map(s=>({cls:c.kind==='arcana'?'해제':'동료',sl:1,...s})):[])]}
 function renderAct(){const u=unitOf(AF.k);if(!u)return;if(AF.res&&AF._rs!==AF.res){AF._rs=AF.res;AF.resT=Date.now()}const acts=ACTS[u.pc?'pc':u.ally?'ally':'foe'].filter(a=>!AF.x||AF.x.acts.includes(a[0])),all=!AF.xm&&u.o.lock?.includes('all');
   const opts=actOptions(u,AF.act),o=opts[AF.opt]||opts[0],res=AF.res,step=all?'cmd':res?'res':AF.step||'cmd';
   const pool=actPool(u,o),mx=tMax(u,o),sks=actorSkills(u.o);
   const attrSel=i=>`<select class="sel" data-aa="${i}" style="width:auto">${Object.keys(ATTR).map(a=>`<option value="${a}"${AF.attr[i]===a?' selected':''}>${ATTR[a]} d${u.die(a)}</option>`).join('')}</select>`;
   const rollRow=`<div class="row"><label class="ck"><input type="checkbox" data-ab="roll"${AF.roll?' checked':''}>판정 필요</label>${AF.roll?`${attrSel(0)}＋${attrSel(1)}<span class="muted">DL</span><input class="in" type="number" data-an="dl" value="${AF.dl}" style="max-width:60px">`:''}</div>`;
-  const actName=acts.find(a=>a[0]===AF.act)?.[1]||'',optName=AF.act==='item'?RULES.items[AF.item]?.n:AF.act==='skill'?sks[AF.opt]?.n:o?.n;
+  const actName=AF.act==='spell'&&isSymOpt(o)?'소지품':acts.find(a=>a[0]===AF.act)?.[1]||'',optName=AF.act==='item'?RULES.items[AF.item]?.n:AF.act==='skill'?sks[AF.opt]?.n:o?.n;
   let body='';
   const xName=AF.xm==='start'?'개시 전 행동':'추가 행동',xl=AF.x?`${xName} · ${AF.x.n}`:AF.xm==='more'?'＋ 추가 행동':'';
   if(all)body=`<p class="ax-note">⛔ 이번 턴은 행동할 수 없어요.<br>[턴 넘기기]로 차례를 넘기면 제한이 풀려요.</p>`;
@@ -5108,8 +5109,8 @@ function renderAct(){const u=unitOf(AF.k);if(!u)return;if(AF.res&&AF._rs!==AF.re
     ${AF.xm==='more'&&!AF.x&&u.pc?(()=>{const g=xactGroups(u,xactList(u,false));return g?`<div class="sub">무료 행동 스킬</div>${g}`:''})():''}
     ${u.pc&&!AF.x&&(u.o.sprites||[]).length>1?`<div class="sub">전투 스프라이트</div><div class="axt">${u.o.sprites.map((s,i)=>`<button class="chip${s.img===u.o.sprite?' on':''}" data-asp="${i}">${esc(s.n||'모습 '+(i+1))}</button>`).join('')}</div>`:''}`;
   else if(step==='opt'){const list=AF.act==='skill'?sks.map((s,i)=>`<button class="axo${AF.opt===i?' on':''}" data-ao="${i}" data-d="${esc(s.d||'')}"><b>${esc(s.n)}${s.sl>1?' '+s.sl:''}</b><small>${esc(s.cls)}</small></button>`)
-      :AF.act==='item'?RULES.items.map((x,i)=>`<button class="axo" data-ai="${i}" data-d="${esc(x.d)}"${(+u.o.ip||0)<x.ip?' disabled':''}><b>${gi(x.n)}${esc(x.n)}</b><small>IP ${x.ip}</small></button>`)
-      :opts.map((x,i)=>`<button class="axo${AF.opt===i?' on':''}" data-ao="${i}" data-d="${esc(x.d||'')}"><b>${esc(x.n)}</b><small>${optSpec(x)}</small></button>`);
+      :AF.act==='item'?auSymList(u).map(([x,i])=>`<button class="axo" data-asym="${i}" data-d="${esc(x.d)}"${(+u.o.ip||0)<x.ip&&!symOf(u.o,'창조의 상징')?' disabled':''}><b>${esc(x.n)}</b><small>IP ${x.ip}</small></button>`).concat(RULES.items.map((x,i)=>`<button class="axo" data-ai="${i}" data-d="${esc(x.d)}"${(+u.o.ip||0)<x.ip?' disabled':''}><b>${gi(x.n)}${esc(x.n)}</b><small>IP ${x.ip}</small></button>`))
+      :opts.map((x,i)=>isSymOpt(x)?'':`<button class="axo${AF.opt===i?' on':''}" data-ao="${i}" data-d="${esc(x.d||'')}"><b>${esc(x.n)}</b><small>${optSpec(x)}</small></button>`);
     body=`${AF.act==='item'?`<p class="ax-note">남은 IP <b>${u.o.ip}</b></p>`:''}<div class="axl">${list.join('')||`<p class="ax-note">${AF.act==='spell'?'배운 주문이 없어요.':AF.act==='skill'?'익힌 스킬이 없어요.':'고를 수 있는 게 없어요.'}</p>`}</div>
     <div class="ax-info" id="axInfo">항목에 마우스를 올리면 설명이 나와요.</div>`}
   else if(step==='tgt'){const it=RULES.items[AF.item],tsel=`<div class="axt">${pool.map(t=>`<button class="chip${AF.targets.includes(t.k)?' on':''}" data-at="${t.k}">${esc(t.name)}${['atk','spell','hinder'].includes(AF.act)&&seen(t)?` <small>${(o?.vs||'def')==='mdef'||AF.act==='spell'?'마방 '+t.mdef:'방어 '+t.def}</small>`:''}</button>`).join('')||'<span class="muted">대상이 없어요</span>'}</div>`;
@@ -5158,7 +5159,7 @@ function fpHTML(u,r){const e=r.e,fp=+u.o.fp||0;if(!u.pc||!e||!e.dice)return'';if
    <small class="muted">주사위를 눌러 다시 굴릴 것만 고를 수 있어요</small></div>`}
 function resHTML(r){return`<div class="act-res"><div class="dice-line">${r.e?`${r.e.dice.map((d,i)=>`<span class="ld${d.r===r.e.hr?' hr':''}${r.e.pick?.includes(i)?' pk':''}" role="button" tabindex="0" aria-label="d${d.d}, 눈 ${d.r}, 재굴림 선택" aria-pressed="${!!r.e.pick?.includes(i)}" data-ar="pick" data-i="${i}">${DRsvg(d.d,d.r)}<small>d${d.d}</small></span>`).join('')}<span class="lto">= ${r.e.total}</span>${r.e.crit?'<i class="v crit">대성공</i>':r.e.fumble?'<i class="v fum">대실패</i>':''}`:''}</div>
   ${r.rows?r.rows.map(x=>`<div class="hitrow ${x.hit?'hit':'miss'}"><b>${esc(x.name)}</b><span>${x.vsTxt}</span><span>${x.hit?x.dmgTxt:'빗나감'}</span>${x.hit&&x.brk?`<small class="hr-brk">${esc(x.brk)}</small>`:''}</div>`).join(''):''}${r.msg?`<p>${esc(r.msg).replace(/&lt;br\s*\/?&gt;/g,'<br>').replace(/&lt;span class=&quot;muted&quot;&gt;/g,'<span class="muted">').replace(/&lt;\/span&gt;/g,'</span>')}</p>`:''}</div>`}
-function actRoll(){if(AF.busy||AF.res||AF.finished)return;const u=unitOf(AF.k);if(!u)return toast('행동 주체가 사라졌어요',1);if(u.o.hp<=0&&!AF.xm)return toast('전투불능 상태에서는 행동할 수 없어요',1);if(isLocked(u.o,AF.act)&&!AF.xm)return toast('이번 턴 금지된 행동이에요',1);if(autoTax(u))return;const opts=actOptions(u,AF.act),o0=opts[AF.opt]||opts[0],o=autoOpt(u,o0&&AF.dty&&o0.dmg!=null?{...o0,type:AF.dty}:o0);
+function actRoll(){if(AF.busy||AF.res||AF.finished)return;const u=unitOf(AF.k);if(!u)return toast('행동 주체가 사라졌어요',1);if(u.o.hp<=0&&!AF.xm)return toast('전투불능 상태에서는 행동할 수 없어요',1);if(isLocked(u.o,actKind(u))&&!AF.xm)return toast('이번 턴 금지된 행동이에요',1);if(autoTax(u))return;const opts=actOptions(u,AF.act),o0=opts[AF.opt]||opts[0],o=autoOpt(u,o0&&AF.dty&&o0.dmg!=null?{...o0,type:AF.dty}:o0);
   moSet(u);const pre=AF.pre;AF.pre=null;const xb=AF.x?.bon!=null?+AF.x.bon:AF.x?.sl?xsl(u,AF.x):0;// free-action skills that add SL to their checks
   const roll=(a1,a2,mod,label,dl)=>{if(pre)return pre;const e=judge({kind:'roll',who:u.name,tg:tg.map(t=>t.name).join(', '),label:AF.x?`${label} [${AF.x.n}]`:AF.xm==='more'?`${label} [추가 행동]`:label,dice:[{d:u.die(a1),r:rd(u.die(a1))},{d:u.die(a2),r:rd(u.die(a2))}],mod:mod+xb,gearEqualCrit:!!o?.equalCrit,dl:dl||null,art:u.art,side:u.pc?'pc':'foe',cid:u.pc?u.o.id:''});
     if(e.fumble&&u.pc){u.o.fp=(+u.o.fp||0)+1;saveC()}pushLog(e);return e};
@@ -5166,6 +5167,8 @@ function actRoll(){if(AF.busy||AF.res||AF.finished)return;const u=unitOf(AF.k);i
   const payX=()=>{if(!AF.x||pre||AF.xpaid)return;const x=AF.x;if(x.mp){if((+u.o.mp||0)<x.mp)toast(`MP가 모자라 0까지만 깎아요 (강제 사용, 필요 ${x.mp})`,1);u.o.mp=Math.max(0,(+u.o.mp||0)-x.mp);saveC()}if(x.once)(P.combat.xused||={})[u.k+'|'+x.n]=1;AF.xpaid=1;
     abilFx(u.k,x.n,AF.xm==='start'?'개시 전 행동':'추가 행동',x.note,tg.map(t=>t.name));logText(u.name,`${AF.xm==='start'?'개시 전 행동':'추가 행동'} — ${x.n}${x.mp?` (MP −${x.mp})`:''}`)};
   if(AF.act==='atk'||AF.act==='spell'){if(!o)return;if(tg.length>tMax(u,o)||new Set(AF.targets).size!==tg.length)return toast('대상 수를 확인해 주세요',1);if(tg.some(t=>!actPool(u,o).some(v=>v.k===t.k)))return toast('대상이 변경됐어요. 다시 골라 주세요.',1);if(o.self&&tg.some(t=>t.k!==u.k))return toast('자신에게만 시전할 수 있어요',1);if(!tg.length&&!o.free)return toast('대상을 고르세요',1);if(autoTauntBlock(u,o,tg))return;
+    if(!pre&&(isSymOpt(o)||AF.x?.carve)){if(isSymOpt(o)&&!tg.length)return toast('대상을 고르세요',1);if(!auSymRoom(u,isSymOpt(o)?tg[0]:null)&&!(AF.x?.carve&&tg.some(t=>auSymRoom(u,t))))return toast(`상징은 동시에 ${auSymMax(u)}개까지예요. 먼저 하나를 파괴해 주세요`,1);
+      if(AF.x?.from)(P.combat.xused||={})[u.k+'|'+AF.x.from]=1;const c2=heroIP(u.o,2);if((+u.o.ip||0)<c2&&!symOf(u.o,'창조의 상징'))return toast(`IP가 부족해요 (필요 ${c2})`,1);o.ip=(AF.x?.carve?+o.ip||0:0)+autoIpCost(u,c2)}
     if(o.ip&&!pre&&(+u.o.ip||0)<o.ip)return toast(`IP가 부족해요 (필요 ${o.ip})`,1);
     if(AF.act==='spell'){if((o.mp||o.n==='도박'||AF.cata||AF.bimag)&&!pre){if(!autoCost(u,o,o.mp*(o.perT?tg.length:1),tg))return}payX();if(o.ip&&!pre){u.o.ip-=o.ip;saveC()}if(!pre)abilFx(u.k,o.n,o.free?'재능 · 상징':'주문',o.d,tg.map(t=>t.name));
       if(!o.off){AF.res={msg:`${o.n} ${o.free?'사용':'시전'}${o.mp?` (MP −${o.mp*(o.perT?tg.length:1)})`:''}${o.ip?` (IP −${o.ip})`:''}${tg.length?` — 대상: ${tg.map(t=>t.name).join(', ')}`:''}${o.d?`<br><span class="muted">${esc(o.d)}</span>`:''}${!o.heal&&!o.cleanse?'<br><span class="muted">설명에 따른 효과는 직접 적용해 주세요.</span>':''}${o.heal?`<br>각 대상 HP ${o.heal} 회복`:''}`,apply:true,applyLabel:o.heal?'회복 적용':'완료',heal:o.heal,cleanse:o.cleanse,tg:tg.map(t=>t.k)};logText(u.name,`${o.n} 시전 → ${tg.map(t=>t.name).join(', ')}`);autoRes(u,o,tg);return renderAct()}}
@@ -5175,7 +5178,7 @@ function actRoll(){if(AF.busy||AF.res||AF.finished)return;const u=unitOf(AF.k);i
     const rows=autoMirror(u,o,tg).map(t=>{const hitOpt=u.pc?gearTargetOptions(u.o,o,t,AF.act,tg.length):{...o};hitOpt.sourceKind=AF.act;const dv=autoDv(u,o,t,hitOpt.vs==='dex'?t.die('dex'):hitOpt.vs==='mdef'?t.mdef:t.def,hitOpt.vs||'def',e),hit=!e.fumble&&(e.crit||e.total>=dv);const own=o.dmg!=null?actDmgList(u,o,t,tg):[],hr=autoHr(u,o,e),base=o.dmg!=null?Math.max(0,hr+(+o.dmg||0)+auSum(own)):0;const pv=previewDmg(t,base,o.type,hitOpt);
       return{k:t.k,name:t.name,hit,vsTxt:`${hitOpt.vs==='dex'?'민첩':hitOpt.vs==='mdef'?'마방':'방어'} ${seen(t)?dv:'?'}`,dmg:base,dmgTxt:o.dmg!=null?`${base} ${o.type}${auTakenTip(t,base,o.type,hitOpt)}${seen(t)?pv.note:''}`:'명중',brk:o.dmg!=null?`${hr?`HR ${hr} · `:''}${o.n} +${+o.dmg||0}${own.length?' · '+auSay(own):''}`:'',type:o.type,options:hitOpt}});
     for(const r of rows)if(!r.hit)FXB.emit({type:'vfx',k:r.k,n:'miss'});
-    AF.res={e,rows,msg:o.dmg==null?o.d+' — 명중한 대상에 설명의 효과를 직접 적용해 주세요.':'',apply:rows.some(r=>r.hit),applyLabel:o.dmg!=null?'피해 적용':'명중 효과 적용',onHitText:u.pc?(AF.act==='spell'?gearTexts(u.o).filter(s=>/공격\(공격\) 주문으로/.test(s)).join('\n'):o.sp||''):''};autoRes(u,o,tg);return renderAct()}
+    AF.res={e,rows,msg:AF.x?.carve?'피해는 주지 않고, 명중한 적마다 상징을 새겨요.':o.dmg==null?o.d+' — 명중한 대상에 설명의 효과를 직접 적용해 주세요.':'',apply:rows.some(r=>r.hit),applyLabel:AF.x?.carve?'상징 새기기':o.dmg!=null?'피해 적용':'명중 효과 적용',onHitText:u.pc?(AF.act==='spell'?gearTexts(u.o).filter(s=>/공격\(공격\) 주문으로/.test(s)).join('\n'):o.sp||''):''};autoRes(u,o,tg);return renderAct()}
   if(AF.act==='hinder'){if(!tg.length)return toast('대상을 고르세요',1);payX();const e=roll(AF.attr[0],AF.attr[1],(+AF.mod||0)+autoCheckMod(u),'방해',10);const ok=e.ok;AF.res={e,msg:ok?`성공 — ${tg[0].name}에게 ${STATUS[AF.status][0]}`:'실패',apply:ok,applyLabel:'상태 이상 적용',hinder:ok};return renderAct()}
   if(AF.act==='study'){payX();const e=roll(AF.attr[0],AF.attr[1],(+AF.mod||0)+autoStudyMod(u,tg),`조사${tg[0]?' — '+tg[0].name:''}`);const tier=e.total>=16?'백과사전급':e.total>=13?'상세':e.total>=10?'완전':e.total>=7?'기본':'정보 없음';
     AF.res={e,msg:`${tier} (${e.total})${tg[0]&&!tg[0].pc&&e.total>=10?' — 정보 공개를 권장':''}`,apply:!!(tg[0]&&!tg[0].pc&&e.total>=10),applyLabel:'적 정보 공개',study:tg[0]?.k};autoRes(u,null,tg);return renderAct()}
@@ -5276,6 +5279,7 @@ function autoOpt(u,o){if(!o||!u)return o;o={...o};const c=u.o,cat=auCat(u,o);if(
   {const fc=efx(c).find(e=>e.k==='focus')?.v;if(fc&&AF.targets.includes(fc)&&(AF.act==='atk'||AF.act==='spell'&&o.off))o.acc=(+o.acc||0)+auSl(u,'인지 집중')}
   if(AF.act==='spell'&&o.off&&(o.cls==='키메리스트'||o.chimera)&&auSl(u,'주문 모방')){o.a1=(c.chimeristAttr||c.heroPick?.chimAttr)==='mig'?'mig':'ins';o.a2='wlp'}
   if(AF.act==='spell'&&o.n==='도박')o.free=true;if(AF.x?.decoy){o.ignoreRes=true;o.ignoreImm=true}
+  if(AF.x?.carve&&AF.act==='atk')o.dmg=null;// 상징술: the free attack that carves deals no damage
   return o}
 function auCount(u,k,n,d,cap){const e=efx(u.o).find(x=>x.k===k),v=Math.min(cap,(e?.v||0)+d);u.o.efx=[...efx(u.o).filter(x=>x.k!==k),{n,k,v,end:'scene'}];saveC()}
 function autoDmg(u,o,t,tg,L){let n=0;const add=(k,v)=>{if(v){n+=v;L?.push([k,v])}};// L, when given, collects [name, amount]
@@ -5284,6 +5288,7 @@ function autoDmg(u,o,t,tg,L){let n=0;const add=(k,v)=>{if(v){n+=v;L?.push([k,v])
   if(AF.act==='atk'&&auArc(c)?.v==='검')add('검의 아르카나',5);
   if(AF.act==='spell'&&o.dmg!=null)add('대격변',5*(+AF.cata||0));{const th=efx(c).find(e=>e.k==='theme');if(th&&AU_KEY[th.v]?.[0]===o?.type)add('주제가',5);if(o?.type&&efx(c).some(e=>e.k==='chimDmg'&&e.v.includes(o.type)))add('키메라의 영혼',5)}
   if(AF.act==='atk'&&hasHero(c,'비전 표식')&&cat==='비전')add('비전 표식',5);
+  if(AF.act==='atk'&&tg.length===1&&o?.dmg!=null&&sl('비열한 일격')){const st=Object.values(t.o.status||{}).filter(Boolean).length;if(st)add('비열한 일격',sl('비열한 일격')+st)}// one target only, and it has a status
   if(AF.act==='atk'){const cr=efx(c).find(e=>e.k==='courage'),mo=efx(c).find(e=>e.k==='momentum');if(cr&&cat==='격투'&&o.range!=='원거리')add(cr.n,cr.v);if(mo&&cat==='투척'&&o.range==='원거리')add(mo.n,mo.v)}
   if(AF.x&&hasHero(c,'용감한 방패 강타')&&efx(t.o).some(e=>e.k==='taunt'&&e.v===u.k)&&!efx(c).some(e=>e.k==='usedShieldBash'))add('용감한 방패 강타',5);
   if(auTh(c,'아르팍티다')&&!efx(c).some(e=>e.k==='usedArp')&&tg.some(x=>auCrisis(x)))add('아르팍티다',5);
@@ -5331,7 +5336,7 @@ function autoTauntBlock(u,o,tg){if(!(AF.act==='atk'||AF.act==='spell'&&o?.off))r
 function autoTax(u){if(autoMagGuard(u))return true;if(AF.act==='atk'&&u.pc&&!AF.pre){const c=u.o,o=autoOpt(u,actOptions(u,'atk')[AF.opt]),cat=auCat(u,o),ma=auEq(c).armor?.martial||auEq(c).shield?.name;// 밀물 / 소용돌이 떼: once per attack roll
     if(hasHero(c,'밀물')&&cat==='격투'&&o?.range!=='원거리'&&!ma)auCount(u,'courage','밀물',1,99);
     if(hasHero(c,'소용돌이 떼')&&cat==='투척'&&o?.range==='원거리'&&!ma)auCount(u,'momentum','소용돌이 떼',1,5)}
-{const s=symOf(u.o,'금지의 상징'),A={atk:'공격',guard:'방어',obj:'목표',spell:'주문',skill:'스킬'}[AF.act];if(s&&s.p===A&&!AF.pre&&!AF.banPaid){const by=unitOf(s.src),lv=+by?.o.level||+by?.o.lv||0,v=lv>=40?20:lv>=20?10:5;AF.banPaid=1;auLose(u,'hp',v,'금지의 상징');auLose(u,'mp',v,'금지의 상징')}}const tx=efx(u.o).find(e=>e.k==='tax'&&e.v===({atk:'공격',guard:'방어',obj:'목표',spell:'주문',skill:'스킬'})[AF.act]);if(!tx||AF.pre||AF.taxPaid)return false;
+{const s=symOf(u.o,'금지의 상징'),A={atk:'공격',guard:'방어',obj:'목표',spell:'주문',skill:'스킬'}[actKind(u)];if(s&&s.p===A&&!AF.pre&&!AF.banPaid){const by=unitOf(s.src),lv=+by?.o.level||+by?.o.lv||0,v=lv>=40?20:lv>=20?10:5;AF.banPaid=1;auLose(u,'hp',v,'금지의 상징');auLose(u,'mp',v,'금지의 상징')}}const tx=efx(u.o).find(e=>e.k==='tax'&&e.v===({atk:'공격',guard:'방어',obj:'목표',spell:'주문',skill:'스킬'})[actKind(u)]);if(!tx||AF.pre||AF.taxPaid)return false;
   if((+u.o.mp||0)<10){toast(`강철 숲 — ${tx.v} 행동에는 MP 10이 필요해요. 다른 행동을 고르세요`,1);return true}u.o.mp-=10;AF.taxPaid=1;auSv(u);logText(u.name,`강철 숲 — ${tx.v} 행동 MP −10`);return false}
 function autoSkillPool(u,allies,foes){const _csk=actorSkills(u.o)[AF.opt],n=_csk?.n||'';if(_csk?.fx?.kind?.startsWith('active')){const t=_csk.fx.tgt;return t==='self'?[u]:(_csk.fx.kind==='activeDmg'||_csk.fx.kind==='activeStatus')?foes:allies}
   if(['규탄','도발','영혼 훔치기'].includes(n))return foes;if(n==='덧없는 평온')return foes.filter(t=>AU_STAT.filter(s=>t.o.status?.[s]).length>=2);
@@ -5363,6 +5368,7 @@ function autoHTML0(u,r){const ch=r.ch||[],nt=r.notes||[],tpBtns=(r.e&&(AF.act===
   return`${nt.length||main?`<div class="sub">자동 효과</div>${nt.length?`<ul class="au-notes">${nt.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}${main}`:''}${sup?`<details class="ax-more"${on?' open':''}><summary>다른 PC의 지원</summary>${sup}</details>`:''}`}
 // pre-roll options in the target step (dice swaps, extra costs, declarations)
 function autoTgtHTML(u,o){if(!u?.pc||!o)return'';const c=u.o,out=[],chip=(v,l,on,t='')=>`<button class="chip${on?' on':''}" data-ar="aopt" data-v="${v}"${t?` title="${esc(t)}"`:''}>${esc(l)}</button>`;
+  if(AF.act==='spell'&&isSymOpt(o)||AF.x?.carve){const M=auSymMine(u);out.push(`<span class="muted">활성 상징 <b>${M.length} / ${auSymMax(u)}</b>${M.length?' · 누르면 파괴':''}</span>`+M.map(t=>chip('symx:'+t.k,`${t.name} · ${symOf(t.o).v}`)).join(''));if(!AF.x?.carve)out.push('<span class="muted">적에게는</span>'+chip('symatk','무기로 새기기 (무료 공격)',false,'피해를 주지 않고, 명중한 적마다 상징을 새겨요'))}
   if(AF.act==='atk'){if(auSl(u,'아는 것이 힘'))out.push(chip('swap:ins','아는 것이 힘 · INS로',AF.swapBy==='아는 것이 힘'));
     if(auSl(u,'사이코키네시스'))out.push(chip('swap:wlp','사이코키네시스 · WLP로',AF.swapBy==='사이코키네시스'));
     if(o.n==='맨손'&&auSl(u,'아크로모르포시스'))out.push(`<span class="muted">맨손 범주</span>`+['격투','비전','투척','단검','검','활','화기','중량','도리깨','창'].map(x=>chip('ucat:'+x,x,(AF.ucat||'격투')===x)).join(''));
@@ -5383,7 +5389,9 @@ function autoTgtHTML(u,o){if(!u?.pc||!o)return'';const c=u.o,out=[],chip=(v,l,on
   return out.length?`<div class="sub">스킬 옵션</div><div class="axt au-opt">${out.join('')}</div>`:''}
 function autoTgtPick(v){const u=unitOf(AF.k);if(!u)return;const o=actOptions(u,AF.act)[AF.opt]||{};const[k,a,b]=v.split(':');
   const swap=(attr,by)=>{if(AF.swapBy===by){AF.ov2=null;AF.swapBy='';return}const keep=o.a1===attr||o.a2===attr?[attr,attr]:[attr,o.a2];AF.ov2=[keep[0],keep[1],0];AF.swapBy=by};
-  if(k==='swap')swap(a,{ins:'아는 것이 힘',wlp:'사이코키네시스',mig:'힘의 마법'}[a]);
+  if(k==='symx'){const t=unitOf(a+':'+b),s2=t&&symOf(t.o);if(s2?.src===u.k){auSymDrop(t,s2,'시전자가 파괴');saveP()}}
+  else if(k==='symatk'){const sn=String(o.n).slice(5);Object.assign(AF,{act:'atk',opt:0,targets:[],res:null,multi:0,mskill:'',dual:false,step:'opt',x:{n:'상징 새기기',carve:sn,from:AF.x?.once?AF.x.n:'',acts:['atk'],note:`「${sn}」을(를) 새기는 무료 공격. 피해는 주지 않고, 명중한 적마다 상징을 하나씩 새겨요. IP는 판정할 때 써요.`}})}
+  else if(k==='swap')swap(a,{ins:'아는 것이 힘',wlp:'사이코키네시스',mig:'힘의 마법'}[a]);
   else if(k==='mswd'){const w=auWeapons(u.o).find(x=>x.name===a);if(AF.swapBy==='마법검:'+a){AF.ov2=null;AF.swapBy=''}else if(w){AF.ov2=[w.a1,w.a2,+w.acc||0];AF.swapBy='마법검:'+a}}
   else if(k==='ucat')AF.ucat=a;else if(k==='dbl')AF.dbl=!AF.dbl;else if(k==='mgsingle')AF.mgSingle=!AF.mgSingle;else if(k==='tri'){AF.tri=!AF.tri;if(AF.tri){AF.opt=0;AF.targets=AF.targets.slice(0,1)}}else if(k==='gmp')AF.gambleMp=+a;else if(k==='expitem')AF.expItem=!AF.expItem;else if(k==='tpip')AF.tpIp=AF.tpIp===a?'':a;else if(k==='vpow')AF.vpow=!AF.vpow;else if(k==='vturb')AF.vturb=!AF.vturb;else if(k==='cata')AF.cata=+a;else if(k==='scan')AF.scanAll=!AF.scanAll;
   else if(k==='bimag')AF.bimag=+a||0;else if(k==='thty')AF.thType=AF.thType===a?'':a;
@@ -5456,7 +5464,7 @@ function autoRes(u,o,tg){const r=AF.res;if(!r||!u)return;r.ch=r.ch||[];r.notes=r
   if(AF.act==='skill'){const _csk=actorSkills(c)[AF.opt],_fx=_csk?.fx;if(_fx?.kind?.startsWith('active')){const _amt=(+_fx.val||0)+(+_fx.perSl||0)*(+_csk.sl||1);let _ctg=tg;if(!_ctg.length&&(_fx.tgt==='self'||String(_fx.tgt||'').startsWith('all_'))){_ctg=_fx.tgt==='self'?[u]:actPool(u,o)}r._csk=_csk;r._ctg=_ctg.map(t=>t.k);r.apply=_ctg.length>0;const _ns=_ctg.map(t=>t.name).join(', ')||'대상 없음',_st=_fx.st||_fx.stat||'dazed',_ty=_fx.ty||_fx.type||'화염';if(!_ctg.length){r.notes.push(`${_csk.n} — 적용할 대상을 먼저 골라 주세요`)}else if(_fx.kind==='activeDmg'){r.notes.push(`${_csk.n} — ${_ns}에게 ${_fx.type||'물리'} 피해 ${_amt}`);r.applyLabel='피해 적용'}else if(_fx.kind==='activeHeal'){r.notes.push(`${_csk.n} — ${_ns} ${_fx.res==='mp'?'MP':'HP'} +${_amt}`);r.applyLabel='회복 적용'}else if(_fx.kind==='activeStatus'){r.notes.push(`${_csk.n} — ${_ns}에게 ${STATUS[_st]?.[0]||_st}`);r.applyLabel='상태이상 적용'}else if(_fx.kind==='activeBuff'){r.notes.push(`${_csk.n} — ${_ns} ${_fx.buff==='resist'?_ty+' 저항':'주는 피해 +'+_amt}`);r.applyLabel='버프 적용'}}}
   if(AF.act==='skill'){const sk=(u.pc?actorSkills(c)[AF.opt]?.n:(c.skills||[])[AF.opt]?.n)||'',t0=tg[0];r.sk=sk;
     if(u.ally&&c.skills?.[AF.opt]?.arcDis){const v=c.skills[AF.opt].arcDis,ow=unitOf(c.owner),lv=+c.lv||30;r.notes.push(`${v} 해제 효과 — 소환자 MP 20 미지불 시 사라짐`);r.ch.push(auG('arcDisPay','유지 비용 (소환자)',[{l:'MP 20 지불해 유지',v:'pay'},{l:'해제 후 사라짐',v:'drop'}],ow&&(+ow.o.mp||0)>=20?0:1));r.ch.push(auG('arcDisT','대상',auUnits().filter(t=>t.o.hp>0).map(t=>({l:t.name,v:t.k})),null,99))}
-    const contested=(a1,a2)=>{if(!t0||!e)return null;const d=[{d:t0.die(a1),r:rd(t0.die(a1))},{d:t0.die(a2),r:rd(t0.die(a2))}],e2=judge({kind:'roll',who:t0.name,label:`대항 — ${sk}`,dice:d,mod:t0.o.guard?2:0,art:t0.art,side:t0.pc?'pc':'foe',cid:t0.pc?t0.o.id:''});pushLog(e2);
+    const contested=(a1,a2)=>{if(!t0||!e)return null;if(auRebel(u.o)&&!e.crit&&!e.fumble&&e.dice[0].r===e.dice[1].r){e.crit=true;r.notes.push('반역의 상징 — 같은 눈이라 대성공')}const d=[{d:t0.die(a1),r:rd(t0.die(a1))},{d:t0.die(a2),r:rd(t0.die(a2))}],e2=judge({kind:'roll',who:t0.name,label:`대항 — ${sk}`,dice:d,mod:t0.o.guard?2:0,gearEqualCrit:auRebel(t0.o),art:t0.art,side:t0.pc?'pc':'foe',cid:t0.pc?t0.o.id:''});pushLog(e2);
       const ok=!e.fumble&&(e.crit&&!e2.crit||e.total>e2.total);r.notes.push(`대항: ${e.total} vs ${t0.name} ${e2.total} → ${ok?'성공':'실패'}`);return ok};
     if(sk==='규탄'&&t0){const ok=contested('ins','wlp');r.okSk=ok;if(ok){r.notes.push(`${t0.name} MP −${sl('규탄')*10}`);r.ch.push(auG('st','상태 이상',[...stOpt(['dazed','shaken']),...(hasHero(c,'드러난 신경')&&t0.o.reveal?[{l:'격노 (드러난 신경)',v:'enraged'}]:[])],0))}}
     if(sk==='도발'&&t0){const ok=contested('mig','wlp');r.okSk=ok;if(ok)r.notes.push(`${t0.name} 격노 · 나를 대상에 넣어야 함`)}
@@ -5479,7 +5487,7 @@ function autoRes(u,o,tg){const r=AF.res;if(!r||!u)return;r.ch=r.ch||[];r.notes=r
   if(e&&u.pc&&AF.cheer)r.ch.push(auG('cheer','힘내! (장면 끝까지 한 단계)',['dex','ins','mig','wlp'].map(a=>({l:ATTR[a],v:a})),0));
   if(e&&u.pc&&P.combat.started){r.faith=pcs().filter(p=>p.id!==c.id&&(p.classes||[]).some(k=>(k.skills||[]).some(s=>s.n==='너를 향한 믿음'&&s.sl))).map(p=>({id:p.id,n:p.name,fp:+p.fp||0}));
     for(const p of pcs().filter(p=>p.id!==c.id&&hasHero(p,'현명한 조언')&&(+p.mp||0)>=10))r.ch.push(auG('wise:'+p.id,`${p.name} · 현명한 조언 (MP 10)`,[{l:'MP +20',v:'mp'},{l:'혼란·격노·동요 회복',v:'cure'},{l:'턴 끝에 무료 공격',v:'free'},{l:'시계 +1칸',v:'clock'}],null,2))}
-  if(AF.act==='spell'&&/^상징 · /.test(n)){const sn=n.slice(5),pk=AU_SYM_P[sn];r.notes.push(`${tg.map(t=>t.name).join(', ')||'대상'}에게 ${sn}`);
+  if(AF.act==='spell'&&isSymOpt(o)||AF.act==='atk'&&AF.x?.carve&&hit.length){const sn=AF.x?.carve||n.slice(5),at=AF.x?.carve?hit.map(x=>unitOf(x.k)||x):tg,pk=AU_SYM_P[sn];r.notes.push(`${at.map(t=>t.name).join(', ')||'대상'}에게 ${sn}`);
     if(pk==='ty')r.ch.push(auG('symP','속성',AU_TY8.map(x=>({l:x,v:x})),0));if(pk==='act')r.ch.push(auG('symP','행동',['공격','방어','목표','주문','스킬'].map(x=>({l:x,v:x})),0));
     if(pk==='sp')r.ch.push(auG('symP','종족',['야수','인공체','악마','정령','몬스터','식물','언데드'].map(x=>({l:x,v:x})),0));if(pk==='chg'){r.ch.push(auG('symP','상태 이상',stOpt(['dazed','shaken','slow','weak']),0));r.ch.push(auG('symP2','방식',[{l:'면역을 얻음',v:'gain'},{l:'면역을 잃음',v:'lose'}],0))}
     if(!r.apply){r.apply=true;r.applyLabel='상징 새기기'}}
@@ -5574,7 +5582,8 @@ function autoPost(r){if(r.autoDone)return false;r.autoDone=true;auMomSpend();con
   if(pick('calm')&&tg[0]){auHeal(tg[0],'mp',10+5*auBrain(c)+auGiftLv(c),'안심되는 존재감');auGiftPay(u)}
   {const es=pick('elsym'),el=symOf(c,'원소의 상징'),eb=el&&unitOf(el.src);if(es&&eb){const tot=(r.rows||[]).filter(x=>x.hit).reduce((s2,x)=>s2+x.dmg,0);auLose(eb,'mp',Math.floor(tot/3),'원소의 상징')}}
   for(const[k,nn,ty,op]of r.sac||[])applyDmg(k,nn,ty,op);
-  if(AF.act==='spell'&&/^상징 · /.test(n)){const sn=n.slice(5);for(const t of tg){efxDel(t,e2=>e2.k==='symbol');efxAdd(t,{n:sn,k:'symbol',v:sn,p:pick('symP'),p2:pick('symP2'),src:u.k,end:'scene'});logText(t.name,`${sn}${pick('symP')?` (${STATUS[pick('symP')]?.[0]||pick('symP')})`:''}`)}}
+  {const cv=AF.act==='atk'&&AF.x?.carve,sn=cv||(AF.act==='spell'&&isSymOpt(o)?n.slice(5):'');if(sn)for(const t of cv?hit:tg){if(t.o.hp<=0&&!t.pc)continue;if(!auSymRoom(u,t)){logText(t.name,`${sn} — 활성 상징이 ${auSymMax(u)}개라 새기지 못함`);continue}
+    efxDel(t,e2=>e2.k==='symbol');efxAdd(t,{n:sn,k:'symbol',v:sn,p:pick('symP'),p2:pick('symP2'),src:u.k,end:'scene'});logText(t.name,`${sn}${pick('symP')?` (${STATUS[pick('symP')]?.[0]||pick('symP')})`:''}`)}}
   if((AF.act==='atk'||AF.act==='spell'&&o?.off)&&auCrisis(u)&&hit.some(t=>symOf(t.o,'복수의 상징'))){auHeal(u,'hp',5,'복수의 상징');auHeal(u,'mp',5,'복수의 상징')}
   {const g=auGarden(c);if(g?.n==='갈고리잎 까마중'&&g.v>=2&&u.pc&&hit.some(t=>lost(t)>0)&&!efx(c).some(e=>e.k==='usedNight')){c.efx=[...efx(c),{n:'갈고리잎 까마중',k:'usedNight',on:u.k,end:'turnEnd',at:P.combat.round}];saveC();for(const t of hit.filter(t=>lost(t)>0))auStatus(t,'poisoned','갈고리잎 까마중')}}
   if(AF.act==='atk'&&o?.range!=='원거리')for(const t of hit.filter(t=>t.pc&&auGarden(t.o)?.n==='수호 아카시아'&&auGarden(t.o).v>=2)){const v=5+auSl(t,'엽록술')+((+t.o.level||0)>=30?5:0);applyDmg(u.k,v,'물리',{by:t.k});if(auGarden(t.o).v===3)applyDmg(u.k,v,'독',{by:t.k});logText(t.name,'수호 아카시아 — 반격 피해')}
@@ -5672,6 +5681,12 @@ function auGiftPay(t){const c=t.o,cost=auGiftCost(c);c.mp=Math.max(0,(+c.mp||0)-
 const AU_KINE={아트모키네시스:['바람','번개'],포토키네시스:['빛','어둠'],그래비토키네시스:['물리','대지'],서모키네시스:['화염','냉기']};
 // ---------- 상징 (심볼리스트): '상징 · X' puts the symbol on its targets; holders are read everywhere below ----------
 function symOf(o,n){return efx(o).find(e=>e.k==='symbol'&&(!n||e.v===n))}
+// 상징술: at most SL + 1 of a symbolist's symbols at once; every copy counts, and a new one replaces the one its holder has
+const auSymMax=u=>auSl(u,'상징술')+1,auSymMine=u=>auUnits().filter(t=>symOf(t.o)?.src===u.k&&(t.pc||t.o.hp>0));
+const auSymRoom=(u,t)=>auSymMine(u).filter(x=>x.k!==t?.k).length<auSymMax(u);
+const auSymList=u=>u?.pc?actOptions(u,'spell').map((x,i)=>[x,i]).filter(([x])=>isSymOpt(x)):[];
+const actKind=u=>AF.x?.carve||AF.act==='spell'&&isSymOpt(actOptions(u,'spell')[AF.opt])?'item':AF.act;// what the action counts as
+const auRebel=o=>!!symOf(o,'반역의 상징')&&P.combat.enemies.some(e=>+e.villain&&e.hp>0);// 반역의 상징: contested checks crit on doubles while a villain is here
 function auSymDrop(t,s,why){efxDel(t,e=>e===s);logText(t.name,`${s.v} 파괴${why?' — '+why:''}`)}
 function auSp(o){return symOf(o,'탈바꿈의 상징')?.p||o?.sp||o?.species||''}
 const AU_SYM_P={'원소의 상징':'ty','수호의 상징':'ty','약점의 상징':'ty','변화의 상징':'chg','금지의 상징':'act','탈바꿈의 상징':'sp'};
@@ -6184,7 +6199,7 @@ function actFinish(){if(AF.finished||AF.busy)return;if(AF.res&&autoPost(AF.res))
 function autoRound(){if(nextTurn()!=='end'||!pcs().some(c=>c.hp>0)||!P.combat.enemies.some(e=>e.hp>0))return;const r=P.combat.round;
   setTimeout(()=>{const C=P.combat;if(C.round!==r||nextTurn()!=='end')return;C.round++;C.acted={};saveP();logText('GM',`라운드 ${C.round} 시작`);renderCombat()},1200)}
 function axBack(){const root=AF.xm==='start'?'xact':'cmd',was=AF.step;// root: 개시 전 list, or the full command menu
-  if(was==='tgt'){AF.targets=[];AF.step=OPT_ACTS.includes(AF.act)?'opt':'cmd'}else AF.step=AF.xm&&(was==='cmd'||was==='scan')?root:'cmd';
+  if(was==='tgt'){AF.targets=[];if(AF.act==='spell'&&isSymOpt(actOptions(unitOf(AF.k),'spell')[AF.opt])){AF.act='item';AF.opt=0}AF.step=OPT_ACTS.includes(AF.act)?'opt':'cmd'}else AF.step=AF.xm&&(was==='cmd'||was==='scan')?root:'cmd';
   if(AF.x&&AF.step==='cmd'&&(AF.x.acts.length===1||was==='cmd')){AF.step=root;AF.x=null;AF.act=''}if(AF.step==='xact'){AF.x=null;AF.act=''}}// a free action steps back to its skill list
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!$('#modal .actx')||e.target.matches?.('input,textarea'))return;if((AF.step==='cmd'&&!AF.x)||AF.step==='xact'||AF.res)$('#modal .actx [data-act="mclose"]')?.click();else{axBack();renderAct()}});
 // pick targets straight on the battlefield while the menu waits for them
@@ -6199,6 +6214,7 @@ function octOpt(){if(document.documentElement.dataset.theme!=='octo')return;cons
   const acts=ACTS[u.pc?'pc':u.ally?'ally':'foe'].filter(a=>!AF.x||AF.x.acts.includes(a[0])),ci=Math.max(0,acts.findIndex(a=>a[0]===AF.act));
   if(L){L.insertAdjacentHTML('beforebegin',`<div class="oc-bg" aria-hidden="true">${acts.map(a=>`<div class="cmd"><b>${esc(a[1])}</b></div>`).join('')}</div>`);L.style.setProperty('--oc-ci',ci)}
   for(const b of document.querySelectorAll('#modal .actx .act-main .axo')){const sm=b.querySelector('small')?.textContent||'';let c='',ic='';
+    if(b.dataset.asym!=null)c=b.querySelector('small')?.textContent||'';
     if(b.dataset.ai!=null){const x=RULES.items[+b.dataset.ai];c=x?'IP '+x.ip:''}
     else if(b.dataset.ao!=null&&AF.act!=='skill'){const x=opts[+b.dataset.ao];if(x){c=x.mp?'MP '+x.mp+(x.perT?'×':''):'';ic=x.type&&x.dmg!=null&&DTYPES.includes(x.type)?`<i class="oc-el" data-el="${DTYPES.indexOf(x.type)}"></i>`:'<i class="oc-el oc-no"></i>'}}
     b.insertAdjacentHTML('beforeend',`<span class="oc-c">${esc(c)}${ic}</span>`);b.dataset.d=[sm,b.dataset.d].filter(Boolean).join('\n')}}
@@ -6227,7 +6243,7 @@ function whlLay(){const{L,it,f}=WHL,n=it.length,H=it.map(b=>b.offsetHeight),S=d=
   const i=byId('axInfo');if(i&&AF.step==='opt')i.textContent=it[f].dataset.d||'설명이 없어요.'}
 addEventListener('keydown',e=>{if(!WHL.L?.isConnected||e.target.matches?.('input,textarea,select')||e.isComposing)return;
   if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();whlTurn(e.key==='ArrowDown'?1:-1)}else if(e.key==='Enter'){e.preventDefault();WHL.it[WHL.f]?.click()}});
-document.addEventListener('click',ev=>{const box=ev.target.closest('.act-box');if(!box)return;const t=ev.target.closest('[data-ak],[data-ao],[data-at],[data-as],[data-ai],[data-at2],[data-ar],[data-ax],[data-asp],[data-afs]');if(!t)return;
+document.addEventListener('click',ev=>{const box=ev.target.closest('.act-box');if(!box)return;const t=ev.target.closest('[data-ak],[data-ao],[data-at],[data-as],[data-ai],[data-asym],[data-at2],[data-ar],[data-ax],[data-asp],[data-afs]');if(!t)return;
   if(AF.busy||AF.finished)return;if(t.dataset.ax!=null){const x=XACT[+t.dataset.ax],u=unitOf(AF.k);if(!x||!u)return;// a failed condition only warns: forcing it is allowed
     if(x.scan)AF.step='scan';else{AF.x=x;AF.xpaid=0;AF.act=x.acts[0];AF.opt=0;AF.targets=[];AF.res=null;AF.roll=false;AF.multi=0;AF.mskill='';AF.dual=false;AF.step=x.acts.length>1?'cmd':OPT_ACTS.includes(AF.act)?'opt':'tgt'}SFX.play('tick')}
   else if(t.dataset.asp!=null){const u=unitOf(AF.k),s=u?.o.sprites?.[+t.dataset.asp];if(s&&u.pc&&s.img!==u.o.sprite){u.o.sprite=s.img;saveC();logText(u.name,`전투 스프라이트 — ${s.n||'모습 '+(+t.dataset.asp+1)}`);renderCombat()}}
@@ -6235,9 +6251,10 @@ document.addEventListener('click',ev=>{const box=ev.target.closest('.act-box');i
   else if(t.dataset.ar==='scan'){return xactScan()}
   else if(t.dataset.ar==='xinit'){if(P.combat.inited&&!GM)return;initRoll()}
   else if(t.dataset.ak){if(isLocked(unitOf(AF.k)?.o,t.dataset.ak)&&!AF.xm)return;AF.act=t.dataset.ak;AF.opt=0;AF.targets=[];AF.res=null;AF.roll=false;AF.multi=0;AF.mskill='';AF.dual=false;AF.step=OPT_ACTS.includes(AF.act)?'opt':'tgt';SFX.play('tick')}
-  else if(t.dataset.ao!=null){const skill=AF.act==='skill'&&actorSkills(unitOf(AF.k).o)[+t.dataset.ao];if(skill?.gear){return heroDialog(unitOf(AF.k).o.id,skill.n,null,skill.gear)}if(skill?.heroic&&!AU_HERO_ACT.includes(skill.n)&&!(skill.fx?.kind&&skill.fx.kind!=='none')){return heroDialog(unitOf(AF.k).o.id,skill.n,n=>{AF.res={msg:'영웅 기술 「'+n+'」 적용',apply:false};renderAct()})}AF.opt=+t.dataset.ao;AF.targets=[];AF.res=null;AF.multi=0;AF.mskill='';AF.dual=false;AF.step='tgt';SFX.play('tick')}
+  else if(t.dataset.ao!=null){const skill=AF.act==='skill'&&actorSkills(unitOf(AF.k).o)[+t.dataset.ao];if(skill?.n==='상징술'&&auSymList(unitOf(AF.k)).length){AF.act='item';AF.step='opt';AF.targets=[];toast('상징은 소지품 행동으로 새겨요');return renderAct()}if(skill?.gear){return heroDialog(unitOf(AF.k).o.id,skill.n,null,skill.gear)}if(skill?.heroic&&!AU_HERO_ACT.includes(skill.n)&&!(skill.fx?.kind&&skill.fx.kind!=='none')){return heroDialog(unitOf(AF.k).o.id,skill.n,n=>{AF.res={msg:'영웅 기술 「'+n+'」 적용',apply:false};renderAct()})}AF.opt=+t.dataset.ao;AF.targets=[];AF.res=null;AF.multi=0;AF.mskill='';AF.dual=false;AF.step='tgt';SFX.play('tick')}
   else if(t.dataset.at)toggleTarget(t.dataset.at)
   else if(t.dataset.as){AF.status=t.dataset.as}
+  else if(t.dataset.asym!=null){AF.act='spell';AF.opt=+t.dataset.asym;AF.targets=[];AF.res=null;AF.step='tgt';SFX.play('tick')}
   else if(t.dataset.ai!=null){AF.item=+t.dataset.ai;AF.targets=[];AF.step='tgt';SFX.play('tick')}
   else if(t.dataset.at2){AF.type=t.dataset.at2}
   else if(t.dataset.ar==='back'){axBack()}
